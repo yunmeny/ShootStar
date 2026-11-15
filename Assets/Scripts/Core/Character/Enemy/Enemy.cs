@@ -9,6 +9,10 @@ public class Enemy : Character
     
     LootSpawner _lootSpawner;
     private float baseMaxHp;
+    private float nextEncounterHealthMultiplier = 1f;
+
+    // Consumed once on activation; a later ordinary pooled spawn gets its normal health.
+    public void ConfigureEncounterHealth(float multiplier) => nextEncounterHealthMultiplier = multiplier;
 
     protected virtual void Awake()
     {
@@ -19,6 +23,8 @@ public class Enemy : Character
     protected override void OnEnable()
     {
         SetHealthValue(EenemyManager.Instance.WaveNumber);
+        maxHp *= nextEncounterHealthMultiplier;
+        nextEncounterHealthMultiplier = 1f;
 
         base.OnEnable();
     }

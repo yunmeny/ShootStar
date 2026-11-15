@@ -1,0 +1,17 @@
+.body { flex-grow: 1; flex-direction: row; }
+#intro, #dragHint { padding: 6px; white-space: normal; color: rgb(181, 194, 208); }
+.sections { width: 170px; flex-shrink: 0; padding: 6px; border-right-width: 1px; border-right-color: rgb(64, 69, 79); }
+.sections Button { min-height: 27px; white-space: normal; }
+.center { flex-grow: 1; min-width: 340px; padding: 6px; }
+.details { width: 325px; flex-shrink: 0; padding: 8px; border-left-width: 1px; border-left-color: rgb(64, 69, 79); }
+#detailTitle, #sectionTitle { -unity-font-style: bold; font-size: 14px; margin-bottom: 8px; }
+.clip { position: absolute; height: 43px; padding: 4px 8px; background-color: rgb(42, 84, 111); color: rgb(231, 242, 250); border-radius: 4px; overflow: hidden; }
+.randomClip { background-color: rgb(89, 65, 111); }
+.selected { border-width: 2px; border-color: rgb(104, 207, 233); }
+.rulerTick { position: absolute; top: 6px; color: rgb(165, 183, 199); }
+.rowLabel { position: absolute; left: 4px; color: rgb(165, 183, 199); }
+#bossNote { margin-top: 40px; white-space: normal; }
+.preview { height: 210px; margin-top: 8px; margin-bottom: 8px; position: relative; background-color: rgb(18, 25, 38); border-width: 1px; border-color: rgb(68, 91, 116); overflow: hidden; }
+.enemyDot { position: absolute; width: 16px; height: 20px; color: rgb(245, 202, 107); font-size: 18px; }
+.validation { max-height: 90px; padding: 6px 10px; white-space: normal; color: rgb(137, 204, 162); }
+.invalid { color: rgb(244, 162, 117); }

@@ -8,6 +8,14 @@ public class PoolManger : MonoBehaviour
 {
     public static GameObject Release(GameObject prefab, Vector3 position, Quaternion rotation, System.Action<GameObject> configure)
     {
+        if (!_dictionary.ContainsKey(prefab))
+        {
+            var pool = new Pool(prefab, 1);
+            var poolParent = new GameObject("Pool: " + prefab.name).transform;
+            poolParent.SetParent(_instance.transform, false);
+            pool.Initialize(poolParent);
+            _dictionary.Add(prefab, pool);
+        }
         return _dictionary[prefab].PrepareObject(position, rotation, configure);
     }
 
@@ -17,9 +25,11 @@ public class PoolManger : MonoBehaviour
     [SerializeField] private Pool[] enemyPools;
     [SerializeField] private Pool[] lootPools;
     static Dictionary<GameObject, Pool> _dictionary;
+    static PoolManger _instance;
 
     private void Awake()
     {
+        _instance = this;
         _dictionary = new Dictionary<GameObject, Pool>();
         Initialize(playerProjectilePools); // 初始化玩家子弹对象池
         Initialize(enemyProjectilePools); // 初始化敌人子弹对象池

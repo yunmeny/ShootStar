@@ -11,9 +11,13 @@ public class Pool
     public int RuntimeSize => _queue.Count;
     
     private Transform parent;
+    private Transform inactiveCopies;
     private Queue<GameObject> _queue;
     [SerializeField] private GameObject prefab;
     [SerializeField] private int size = 1;
+
+    public Pool() { }
+    public Pool(GameObject prefab, int size) { this.prefab = prefab; this.size = size; }
 
     /// <summary>
     /// 初始化对象池 根据size生成对应数量的游戏对象
@@ -24,6 +28,9 @@ public class Pool
     public void Initialize(Transform parent)
     {
         this.parent = parent;
+        inactiveCopies = new GameObject("Inactive construction").transform;
+        inactiveCopies.SetParent(parent, false);
+        inactiveCopies.gameObject.SetActive(false);
         _queue = new Queue<GameObject>(size);
         for (int i = 0; i < size; i++)
         {
@@ -37,8 +44,10 @@ public class Pool
     /// <returns></returns>
     GameObject Copy()
     {
-        var copy = GameObject.Instantiate(prefab, parent); // 生成复制对象备用
+        // Inactive parent prevents OnEnable from running with stale/default configuration.
+        var copy = GameObject.Instantiate(prefab, inactiveCopies);
         copy.SetActive(false); // 先将生成的对象禁用 以便后续启用
+        copy.transform.SetParent(parent, false);
         return copy;
     }
 
@@ -81,8 +90,8 @@ public class Pool
     public GameObject PrepareObject(Vector3 position)
     {
         GameObject prepareObject = AvailableObject();
+        prepareObject.transform.SetPositionAndRotation(position, prefab.transform.rotation);
         prepareObject.SetActive(true);
-        prepareObject.transform.position = position;
         return prepareObject;
     }
 
@@ -95,9 +104,8 @@ public class Pool
     public GameObject PrepareObject(Vector3 position, Quaternion quaternion)
     {
         GameObject prepareObject = AvailableObject();
+        prepareObject.transform.SetPositionAndRotation(position, quaternion);
         prepareObject.SetActive(true);
-        prepareObject.transform.position = position;
-        prepareObject.transform.rotation = quaternion;
         return prepareObject;
     }
 
@@ -111,10 +119,9 @@ public class Pool
     public GameObject PrepareObject(Vector3 position, Quaternion quaternion, Vector3 scale)
     {
         GameObject prepareObject = AvailableObject();
-        prepareObject.SetActive(true);
-        prepareObject.transform.position = position;
-        prepareObject.transform.rotation = quaternion;
+        prepareObject.transform.SetPositionAndRotation(position, quaternion);
         prepareObject.transform.localScale = scale;
+        prepareObject.SetActive(true);
         return prepareObject;
     }
 
