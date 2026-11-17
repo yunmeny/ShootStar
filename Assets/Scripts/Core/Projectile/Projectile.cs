@@ -12,11 +12,17 @@ public class Projectile : MonoBehaviour
     [SerializeField] protected Vector2 moveDirection;
     [SerializeField] private AudioData[] hitSFX;
     protected GameObject Target;
-    protected virtual float DamageMultiplier => 1f;
+    private float nextEncounterDamageMultiplier = 1f;
+    private float encounterDamageMultiplier = 1f;
+    protected virtual float DamageMultiplier => encounterDamageMultiplier;
     protected virtual float HitDamage => damage * DamageMultiplier;
+
+    public void ConfigureEncounterDamage(float multiplier) => nextEncounterDamageMultiplier = multiplier;
 
     protected virtual void OnEnable()
     {
+        encounterDamageMultiplier = nextEncounterDamageMultiplier;
+        nextEncounterDamageMultiplier = 1f;
         StartMovingDirectly();
     }
 

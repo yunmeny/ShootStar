@@ -1,6 +1,49 @@
 # ShootStar
 A demo game.
 
+## 可编辑遭遇与关卡时间线
+
+打开 Unity 菜单 **Tools → ShootStar → Encounter Timeline**，点击「打开示例」。也可双击 `Assets/Resources/Encounters/DefaultEncounterTimeline.asset`。当前使用 Unity 2022.3 的 UI Toolkit，无需额外安装包。
+
+这套系统采用「数据驱动的遭遇编排」：**敌人原型 → 遭遇波次 → 关卡时间线**。下面早期代码生成章节的说明保留作为历史参考；遭遇测试现在默认读取这套可编辑示例。
+
+| 资产／层级 | 负责的内容 |
+| --- | --- |
+| Enemy Archetype / `EncounterEnemyArchetype` | 敌人预制体、默认移动与攻击策略、基础生命与伤害倍率 |
+| Encounter Wave / `EncounterDefinition` | 任意多个敌人组；各组的原型、数量、入场间隔、存活时间、编队间距、属性与策略覆盖、首射延迟、射击间隔 |
+| Level Timeline / `EncounterTimeline` | 有序段落、各段落内的固定与随机遭遇片段、清场改装开关、Boss 段、随机种子和全局预算 |
+| Movement / `EncounterMovement` | 无状态移动策略；内置直线穿场、正弦穿场，可由多个敌人／波次共享 |
+| Attack / `EncounterAttackPattern` | 无状态攻击策略；内置原生弹组、瞄准和扇形齐射，可指定新的弹丸预制体 |
+
+### 使用编辑器
+
+1. 左侧选择段落，可添加、删除、上下调整顺序；「段落设置」可编辑说明、Boss 和清场改装开关。
+2. 把 Project 中的波次资产拖进时间线，或点「+ 片段」后指定波次。拖动色块修改开始时间，支持 Undo / Redo、复制、删除和缩放。各行都属于同一条段落时间轴，可以同时发生。
+3. 点击片段，在右侧编辑配置及共享波次内容。波次 `groups` 中一个组代表同类敌人；例如 count=4、spawnInterval=0、formationSpacing=(0,-0.14) 就是同时入场的四机纵列。修改共享资产会影响所有引用；只想修改某次遭遇时先复制波次资产。
+4. 勾选「随机区间」，设置开始／结束时刻、出现次数和候选波次权重。每次出现独立抽取时刻及候选，允许重复与重叠；权重 2:1 表示相对概率 2:1。窗口约束的是**波次开始时刻**，组内延迟与航程可以延续到窗口外。
+5. 底部拖动时间滑条或播放，预览当前段落的敌机位置。预览与运行使用同一编译器和移动采样；预览展示计划时刻，不模拟玩家击杀、弹丸和预算排队。
+6. 点「种子与预算」设置种子、敌人数上限、弹丸上限、单轮弹数和全局齐射间隔。点击「保存」持久化资产。
+
+新资产可以通过 Project 的 **Create → ShootStar → Encounters** 菜单建立。原型和策略仍可在普通 Inspector 中编辑；添加普通敌人不需要把它登记进 Enemy Manager 的 enemies 数组或手工设置对象池。
+
+### 游戏接入与时序
+
+- 三种 ENCOUNTER TEST 默认加载 `Resources/Encounters/DefaultEncounterTimeline`：前四段为基本编队，第五段演示固定波次与加权随机增援，第六段演示多个片段拼接，第七段为原有 Boss。
+- 要让 Story / Endless 使用自己的编排，在 GamePlay 场景的 **Enemy Manager → Encounter Timeline** 字段指定资产。未指定时 Story / Endless 使用原有逻辑；基础 BUILD TEST 保留原测试流程。
+- 所有时刻均为**当前段落内的战斗秒数**，段落之间依次推进；每段等待所有预定敌人生成并击杀／撤离，再按开关提供一次改装。Story / Encounter 在最后一段结束后通关，Endless 循环全部段落，每个循环有独立且可复现的随机计划。
+- 片段按开始时刻编译为有序生成事件。同屏敌人数达到预算时，新敌人排队；实际出池时才开始完整航程，因此高密度编排会比预览更长，不会生成已经过期的敌人。暂停和改装冻结时钟与入场队列。
+- 移动坐标归一化到整个视口：左下 (0,0)、右上 (1,1)，允许屏外入场／离场。`lifetime` 控制完整航程；仅处于屏内时允许射击。到期撤离不计击杀、分数或掉落。
+- 生命倍率叠加在现有按波次增长的基础生命上；伤害倍率由弹丸出池时记录。组倍率与原型倍率相乘，不修改预制体；下一次普通出池恢复默认。攻击未获预算时等待重试，不补发积累的齐射。
+- Boss 段复用 Enemy Manager 的 Boss 预制体及既有专用控制器，不执行普通片段。新的 Boss 机制仍在 Boss 自身实现。
+
+### 扩展与验证
+
+新增移动方式：继承 `EncounterMovement` 并实现 `Sample(progress)`，返回归一化位置；不在策略资产中保存某架敌人的计时。新增攻击：继承 `EncounterAttackPattern` 实现 `TryFire(context)`，通过 `context.TryVolley` 发射并遵守共享预算；更复杂的攻击同样可通过运行接口使用预算和弹丸登记。新增直射／追踪等弹丸类型继承现有 `Projectile`，可以直接放进齐射策略。编排器不需要增加新的敌人类型或行为枚举分支。
+
+进入游戏前及编辑器底部会检查缺失引用、无效时间／权重／数量和计划规模（每组 1–256 架、随机最多 64 次、每段最多 4096 架）。无效关卡在启动时明确报错并回退旧章节，避免半途卡在生成阶段。
+
+**Tools → ShootStar → Validate Encounter System** 可重跑编排检查，结果写入 `Temp/EncounterTimelineChecks.txt`。2026-11-13 在 Unity 2022.3.62f3c1 验证通过：208 项真实资产／编排断言、原有遭遇和三条构筑独立回归；Play Mode 定向检查覆盖生命覆盖、弹丸伤害与复用重置、暂停／改装冻结、敌人预算排队和自然撤离、故事最终 Boss 通关、无尽循环推进。检查使用临时缩短航程的时间线、关闭玩家碰撞并调用 Boss 死亡推进，未验证完整手动战斗平衡；临时脚本已移除。
+
 当前 Gameplay 临时闭环：
 
 - 从 `Assets/Scenes/MainMenu_Improved.unity` 启动；也可直接运行 `GamePlay` 场景。
