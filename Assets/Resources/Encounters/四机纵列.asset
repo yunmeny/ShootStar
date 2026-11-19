@@ -18,9 +18,9 @@ MonoBehaviour:
     count: 4
     startTime: 0
     spawnInterval: 0
-    lifetime: 8.536585
-    offset: {x: 0, y: 0.22000003}
-    formationSpacing: {x: 0, y: -0.14}
+    lifetime: 6
+    offset: {x: 0, y: -0.4}
+    formationSpacing: {x: 0, y: 0.15}
     movementOverride: {fileID: 0}
     attackOverride: {fileID: 0}
     healthMultiplier: 1

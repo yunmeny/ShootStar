@@ -31,18 +31,17 @@ public static class RunUpgradeStateTests
             !seen.Contains(RunUpgradeId.KineticBattery), "Initial pool offers nine roots and excludes locked branch upgrades");
         int initialSelections = run.Selections;
         Check(!run.TryApply(RunUpgradeId.Split) && run.Selections == initialSelections, "Prerequisites are enforced when applying, too");
-        Check(Array.Exists(run.RollChoices(random, true), item => item.Id == RunUpgradeId.Pierce), "Test chapter offers Pierce first");
-        var focused = new RunUpgradeState();
-        Check(focused.TryApply(RunUpgradeId.Pierce), "Pierce applies once");
+        var mainGun = new RunUpgradeState();
+        Check(mainGun.TryApply(RunUpgradeId.Pierce), "Pierce applies once");
         for (int i = 0; i < 100; i++)
         {
-            var choices = focused.RollChoices(random, true);
-            Check(Array.Exists(choices, item => item.Id == RunUpgradeId.Split), "Test chapter offers Split after Pierce");
+            var choices = mainGun.RollChoices(random);
+            foreach (var choice in choices) Check(mainGun.CanApply(choice), "Normal rewards respect prerequisites after Pierce");
             Check(new HashSet<RunUpgradeId>(Array.ConvertAll(choices, item => item.Id)).Count == 3,
-                "Focused offers remain unique");
+                "Normal offers remain unique");
         }
-        Check(focused.TryApply(RunUpgradeId.Split), "Split unlocks after Pierce");
-        Check(Math.Abs(focused.MainGunDamageMultiplier - 0.85f) < 0.001f && focused.DamageMultiplier == 1f,
+        Check(mainGun.TryApply(RunUpgradeId.Split), "Split unlocks after Pierce");
+        Check(Math.Abs(mainGun.MainGunDamageMultiplier - 0.85f) < 0.001f && mainGun.DamageMultiplier == 1f,
             "Split's damage tradeoff only affects the main gun");
         foreach (var definition in RunUpgradeState.Catalog)
         {
@@ -73,13 +72,6 @@ public static class RunUpgradeStateTests
         Check(retry.Selections == 0 && retry.DamageMultiplier == 1f && retry.HullMultiplier == 1f &&
             retry.FireRateMultiplier == 1f && retry.EnergyBonus == 0, "New run has no inherited mods");
         Check(!retry.HasPierce && !retry.HasSplit && retry.MainGunDamageMultiplier == 1f, "Retry clears the main gun chain");
-        int rewards = 0, bosses = 0;
-        for (int wave = 1; !BuildTestChapter.IsComplete(wave); wave++)
-        {
-            if (BuildTestChapter.IsBoss(wave)) bosses++;
-            else { rewards++; Check(BuildTestChapter.EnemyCount(wave) % 2 == 0, "Formation uses aligned pairs"); }
-        }
-        Check(rewards == 6 && bosses == 1, "Test chapter has exactly six reward waves and one final boss");
         TestHitBudget();
         TestRemainingBuilds(random);
         Console.WriteLine("PASS: rewards, all three build chains, missile blast limits, kinetic charge, boosts, refunds, reset");
@@ -104,23 +96,24 @@ public static class RunUpgradeStateTests
 
     private static void TestRemainingBuilds(Random random)
     {
-        foreach (var focus in new[] { BuildFocus.Missiles, BuildFocus.Maneuver })
+        foreach (var chain in new[]
+        {
+            new[] { RunUpgradeId.BlastRadius, RunUpgradeId.ClusterWarhead, RunUpgradeId.Reclaimer },
+            new[] { RunUpgradeId.Slipstream, RunUpgradeId.KineticBattery, RunUpgradeId.OverdriveRelay }
+        })
         {
             var run = new RunUpgradeState();
-            for (int step = 0; step < 3; step++)
+            foreach (var next in chain)
             {
-                var next = run.NextFocusedUpgrade(focus);
-                Check(next.HasValue, "Every remaining build has three links");
+                Check(run.CanApply(RunUpgradeState.Definition(next)), "Next branch upgrade is eligible after its prerequisite");
                 for (int draw = 0; draw < 100; draw++)
                 {
-                    var choices = run.RollChoices(random, focus);
-                    Check(Array.Exists(choices, item => item.Id == next.Value), "Focused chapter guarantees the next link");
-                    Check(new HashSet<RunUpgradeId>(Array.ConvertAll(choices, item => item.Id)).Count == 3, "Focused options are distinct");
+                    var choices = run.RollChoices(random);
+                    Check(new HashSet<RunUpgradeId>(Array.ConvertAll(choices, item => item.Id)).Count == 3, "Normal options are distinct");
                     foreach (var choice in choices) Check(run.CanApply(choice), "Every offered option satisfies prerequisites");
                 }
-                Check(run.TryApply(next.Value), "Next build link applies");
+                Check(run.TryApply(next), "Next build link applies");
             }
-            Check(!run.NextFocusedUpgrade(focus).HasValue, "Completed branch stops forcing rewards");
             Check(run.DamageMultiplier == 1f && run.MainGunDamageMultiplier == 1f, "Other builds do not inherit Fork's damage tradeoff");
         }
         var missile = new RunUpgradeState();

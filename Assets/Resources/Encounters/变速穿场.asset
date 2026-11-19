@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d990918bbbd08384cadbb07296c1f5d7, type: 3}
+  m_Name: "\u53D8\u901F\u7A7F\u573A"
+  m_EditorClassIdentifier: Assembly-CSharp::Core.SystemModules.EncounterDefinition
+  description: "\u901F\u5EA6\u66F2\u7EBF\u548C\u8D1D\u585E\u5C14\u8F68\u8FF9\u53EF\u72EC\u7ACB\u914D\u7F6E\u6216\u7EC4\u5408\uFF0C\u65F6\u95F4\u7EBF\u9884\u89C8\u4E0E\u8FD0\u884C\u4E00\u81F4\u3002"
+  groups:
+  - enemy: {fileID: 11400000, guid: b794c87e4e6a4ba4085d8c4ba3cca158, type: 2}
+    count: 3
+    startTime: 0
+    spawnInterval: 0.8
+    lifetime: 8
+    offset: {x: 0, y: 0}
+    formationSpacing: {x: 0, y: 0}
+    movementOverride: {fileID: 11400000, guid: f939d954e58f19d4995e323f1740a24a, type: 2}
+    attackOverride: {fileID: 0}
+    speedOverride: {fileID: 11400000, guid: 9572e6f4898c44bc4896887496ec0977, type: 2}
+    healthMultiplier: 1
+    damageMultiplier: 1
+    canFire: 1
+    firstShotDelay: 1.8
+    fireInterval: 4.5

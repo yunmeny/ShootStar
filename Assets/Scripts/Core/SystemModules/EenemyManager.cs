@@ -1,59 +1,71 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Core.SystemModules
 {
     public class EenemyManager : Singleton<EenemyManager>, IEncounterRuntime
     {
         public GameObject GetRandomEnemy => _enemyList.Count == 0 ? null : _enemyList[Random.Range(0, _enemyList.Count)];
-
         public int WaveNumber => _waveNumber;
         public float TimeBetweenWave => timeBetweenWave;
         public float EncounterElapsed { get; private set; }
         public string EncounterStatus { get; private set; }
         public string EncounterHint { get; private set; }
-        public int EncounterSeed => UsesAuthoredTimeline ? encounterTimeline.seed : encounterSeed;
+        public int EncounterSeed => activeTimeline ? activeTimeline.seed : 0;
         public int EncounterEscaped { get; private set; }
-        public bool UsesAuthoredTimeline => encounterTimeline && !GameManager.Instance.IsBuildTest;
-        public int AuthoredSectionCount => encounterTimeline ? encounterTimeline.sections.Count : 0;
+        public EncounterTimeline ActiveTimeline => activeTimeline;
+        public bool IsEndless => GameManager.Instance.Mode == GameMode.Endless;
+        public int SectionIndex => Resolve(_waveNumber, out int index, out _) ? index : -1;
+        public int CycleNumber => Resolve(_waveNumber, out _, out int cycle) ? cycle + 1 : 1;
+        public bool IsBossSection => SectionIndex >= 0 && activeTimeline.sections[SectionIndex].boss;
+        public string ProgressLabel => DescribeProgress(_waveNumber);
 
-        [Header("可编辑遭遇编排（Build Test 继续使用原测试章节）")]
-        [Tooltip("指定后用于 Story / Endless / Encounter；未指定的 Encounter 测试使用内置示例时间线。")]
-        [SerializeField] EncounterTimeline encounterTimeline;
-
+        [Header("模式时间线（留空使用 Resources/Encounters 下的默认资产）")]
+        [FormerlySerializedAs("encounterTimeline")]
+        [SerializeField] EncounterTimeline storyTimeline;
+        [SerializeField] EncounterTimeline endlessTimeline;
         [SerializeField] bool spawnEnemy = true;
         [SerializeField] GameObject waveUI;
-        [SerializeField] GameObject[] enemies;
-        [SerializeField] private GameObject boss;
-        [SerializeField] float timeBetweenSpawn = 1f;
+        [SerializeField] GameObject boss;
         [SerializeField] float timeBetweenWave = 3f;
-        [SerializeField] int maxEnemyAmount = 10;
-        [SerializeField] int minEnemyAmount = 3;
-        [SerializeField] int bossWaveNumber = 3;
-        [SerializeField] int encounterSeed = EncounterChapter.DefaultSeed;
 
-        List<GameObject> _enemyList;
-        int _waveNumber = 1;
-        int _enemyAmount = 0;
-        RunUpgradeController _upgrades;
+        readonly List<GameObject> _enemyList = new List<GameObject>();
         readonly List<GameObject> _encounterProjectiles = new List<GameObject>();
+        int _waveNumber = 1;
+        RunUpgradeController _upgrades;
+        EncounterTimeline activeTimeline;
         bool _encounterRunning;
         float _nextEncounterVolley;
+        string configurationError;
+
+        public bool Resolve(int wave, out int index, out int cycle)
+        {
+            index = cycle = 0;
+            return activeTimeline && activeTimeline.TryResolveSection(wave - 1, IsEndless, out index, out cycle);
+        }
+
+        public string DescribeProgress(int wave)
+        {
+            if (!Resolve(wave, out int index, out int cycle)) return "COMPLETE";
+            if (!IsEndless) return (index + 1) + " / " + activeTimeline.sections.Count;
+            int start = cycle == 0 ? 0 : activeTimeline.endless.loopStartSection;
+            return "LOOP " + (cycle + 1) + " / SECTION " + (index - start + 1) + " / " + (activeTimeline.sections.Count - start);
+        }
 
         void Update()
         {
-            if (_encounterRunning && GameManager.GameState == GameState.Play)
-                EncounterElapsed += Time.deltaTime;
+            if (_encounterRunning && GameManager.GameState == GameState.Play) EncounterElapsed += Time.deltaTime;
         }
 
         public bool TryEncounterVolley(int projectileCount)
         {
             _encounterProjectiles.RemoveAll(item => !item || !item.activeInHierarchy);
-            if (!_encounterRunning || GameManager.GameState != GameState.Play || projectileCount <= 0 ||
-                projectileCount > (UsesAuthoredTimeline ? encounterTimeline.maxVolleyProjectiles : EncounterChapter.MaxVolleyProjectiles) || EncounterElapsed < _nextEncounterVolley ||
-                _encounterProjectiles.Count + projectileCount > (UsesAuthoredTimeline ? encounterTimeline.maxActiveProjectiles : EncounterChapter.MaxActiveProjectiles)) return false;
-            _nextEncounterVolley = EncounterElapsed + (UsesAuthoredTimeline ? encounterTimeline.minVolleyGap : EncounterChapter.MinVolleyGap);
+            if (!activeTimeline || !_encounterRunning || GameManager.GameState != GameState.Play || projectileCount <= 0 ||
+                projectileCount > activeTimeline.maxVolleyProjectiles || EncounterElapsed < _nextEncounterVolley ||
+                _encounterProjectiles.Count + projectileCount > activeTimeline.maxActiveProjectiles) return false;
+            _nextEncounterVolley = EncounterElapsed + activeTimeline.minVolleyGap;
             return true;
         }
 
@@ -65,188 +77,107 @@ namespace Core.SystemModules
 
         void ClearEncounterProjectiles()
         {
-            foreach (var projectile in _encounterProjectiles)
-                if (projectile) projectile.SetActive(false);
+            foreach (var projectile in _encounterProjectiles) if (projectile) projectile.SetActive(false);
             _encounterProjectiles.Clear();
         }
-
-        WaitForSeconds _waitTimeBetweenSpawn;
-        WaitForSeconds _waitTimeBetweenWave;
-        WaitUntil _waitUntilAllEnemyDead;
 
         protected override void Awake()
         {
             base.Awake();
-            _enemyList = new List<GameObject>();
             _upgrades = GetComponent<RunUpgradeController>();
             if (!_upgrades) _upgrades = gameObject.AddComponent<RunUpgradeController>();
-            _waitTimeBetweenSpawn = new WaitForSeconds(timeBetweenSpawn);
-            _waitTimeBetweenWave = new WaitForSeconds(timeBetweenWave);
-            _waitUntilAllEnemyDead = new WaitUntil(() => _enemyList.Count == 0);
-            if (!encounterTimeline && GameManager.Instance.IsEncounterTest)
-                encounterTimeline = Resources.Load<EncounterTimeline>("Encounters/DefaultEncounterTimeline");
-            if (encounterTimeline)
+            activeTimeline = IsEndless
+                    ? (endlessTimeline ? endlessTimeline : Resources.Load<EncounterTimeline>(EncounterTimeline.EndlessResource))
+                    : (storyTimeline ? storyTimeline : Resources.Load<EncounterTimeline>(EncounterTimeline.StoryResource));
+            if (!activeTimeline) configurationError = "未找到当前模式的遭遇时间线。";
+            else
             {
-                var issues = new List<string>(encounterTimeline.Validate());
-                if (issues.Count > 0)
-                {
-                    Debug.LogError("遭遇时间线配置无效，回退到原章节：\n" + string.Join("\n", issues), encounterTimeline);
-                    encounterTimeline = null;
-                }
+                var issues = new List<string>(activeTimeline.Validate());
+                if (IsEndless && (activeTimeline.endless == null || !activeTimeline.endless.enabled)) issues.Add("无尽模式时间线必须启用无尽循环。");
+                if (activeTimeline.sections.Exists(section => section != null && section.boss) && !boss)
+                    issues.Add("包含 Boss 段落但未配置 Boss 预制体。");
+                if (issues.Count > 0) configurationError = string.Join("\n", issues);
             }
-            // WaitUntil 参数为一个bool类型的委托 当委托返回true时 WaitUntil才会结束
         }
 
         void OnEnable() => GameManager.onGameOver += StopSpawning;
-        void OnDisable()
-        {
-            GameManager.onGameOver -= StopSpawning;
-            StopSpawning();
-        }
-
+        void OnDisable() { GameManager.onGameOver -= StopSpawning; StopSpawning(); }
         void StopSpawning()
         {
-            StopAllCoroutines();
-            _encounterRunning = false;
-            ClearEncounterProjectiles();
+            StopAllCoroutines(); _encounterRunning = false; ClearEncounterProjectiles();
             if (waveUI) waveUI.SetActive(false);
         }
 
         IEnumerator Start()
         {
+            // Let Player.Start initialize the run before reporting a configuration failure.
+            yield return null;
+            if (!string.IsNullOrEmpty(configurationError))
+            {
+                EncounterStatus = "时间线配置错误";
+                Debug.LogError(configurationError, this);
+                GameManager.Instance.EndRun(false);
+                yield break;
+            }
             while (spawnEnemy && GameManager.GameState != GameState.GameOver)
             {
-                EncounterStatus = "准备入场";
-                EncounterHint = null;
-                waveUI.SetActive(true);
-                yield return _waitTimeBetweenWave;
-                waveUI.SetActive(false);
-                if (GameManager.GameState == GameState.GameOver) yield break;
-                yield return StartCoroutine(nameof(RandomlySpawnEnemyCoroutine));
-                bool complete = UsesAuthoredTimeline
-                    ? GameManager.Instance.Mode != GameMode.Endless && _waveNumber > encounterTimeline.sections.Count
-                    : (GameManager.Instance.Mode == GameMode.Story && _waveNumber > Mathf.Max(1, bossWaveNumber)) ||
-                        (GameManager.Instance.IsTestChapter && BuildTestChapter.IsComplete(_waveNumber));
-                if (complete)
+                if (!Resolve(_waveNumber, out int index, out int cycle))
                 {
                     GameManager.Instance.EndRun(true);
                     yield break;
                 }
-                bool offerUpgrade = !UsesAuthoredTimeline ||
-                    encounterTimeline.sections[(_waveNumber - 2) % encounterTimeline.sections.Count].offerUpgrade;
-                if (GameManager.GameState == GameState.Play && offerUpgrade)
+                var section = activeTimeline.sections[index];
+                EncounterStatus = section.label;
+                EncounterHint = section.hint;
+                EncounterElapsed = 0f;
+                _nextEncounterVolley = 0f;
+                if (waveUI) waveUI.SetActive(true);
+                yield return new WaitForSeconds(timeBetweenWave);
+                if (waveUI) waveUI.SetActive(false);
+                if (GameManager.GameState == GameState.GameOver) yield break;
+                yield return SpawnSection(index, cycle);
+                _waveNumber++;
+                if (!Resolve(_waveNumber, out _, out _))
+                {
+                    GameManager.Instance.EndRun(true);
+                    yield break;
+                }
+                if (GameManager.GameState == GameState.Play && section.offerUpgrade)
                     yield return _upgrades.ChooseAfterWave(_waveNumber - 1);
             }
         }
 
-        IEnumerator RandomlySpawnEnemyCoroutine()
+        IEnumerator SpawnSection(int index, int cycle)
         {
-            bool buildTest = GameManager.Instance.IsBuildTest;
-            bool encounterTest = GameManager.Instance.IsEncounterTest;
-            if (UsesAuthoredTimeline)
-            {
-                yield return SpawnAuthoredSection();
-            }
-            else if (GameManager.Instance.IsTestChapter ? BuildTestChapter.IsBoss(_waveNumber) : _waveNumber % Mathf.Max(1, bossWaveNumber) == 0)
-            {
-                EncounterStatus = "最终 Boss";
-                EncounterHint = "观察现有弹幕与蓄力激光预警";
-                _enemyList.Add(PoolManger.Release(boss));
-            }
-            else if (encounterTest)
-            {
-                yield return SpawnEncounterWave();
-            }
-            else
-            {
-                _enemyAmount = buildTest ? BuildTestChapter.EnemyCount(_waveNumber) :
-                    Mathf.Clamp(_enemyAmount, minEnemyAmount + _waveNumber / Mathf.Max(1, bossWaveNumber), maxEnemyAmount);
-                for (var i = 0; i < _enemyAmount; i++)
-                {
-                    var prefab = enemies[buildTest ? (_waveNumber - 1 + i / 2) % enemies.Length : Random.Range(0, enemies.Length)];
-                    var enemy = PoolManger.Release(prefab);
-                    _enemyList.Add(enemy);
-                    if (buildTest && enemy.TryGetComponent<EnemyController>(out var controller))
-                    {
-                        var view = Viewport.Instance;
-                        int rows = _enemyAmount / 2;
-                        float y = Mathf.Lerp(view.MinY, view.MaxY, 0.5f + ((i / 2) - (rows - 1) * 0.5f) * 0.2f);
-                        var slot = new Vector3(Mathf.Lerp(view.MiddleX, view.MaxX, i % 2 == 0 ? 0.2f : 0.65f), y);
-                        controller.SetBuildTestFormation(slot);
-                    }
-                    yield return _waitTimeBetweenSpawn;
-                }
-            }
-            yield return _waitUntilAllEnemyDead;
-        
-            _waveNumber++;
-        }
-
-        IEnumerator SpawnAuthoredSection()
-        {
-            int index = (_waveNumber - 1) % encounterTimeline.sections.Count;
-            int cycle = (_waveNumber - 1) / encounterTimeline.sections.Count;
-            var section = encounterTimeline.sections[index];
-            EncounterStatus = section.label;
-            EncounterHint = section.hint;
+            var section = activeTimeline.sections[index];
             if (section.boss)
             {
-                _enemyList.Add(PoolManger.Release(boss));
+                PoolManger.Release(boss, Vector3.zero, Quaternion.identity, instance =>
+                {
+                    _enemyList.Add(instance);
+                    instance.GetComponent<Enemy>().ConfigureEncounterHealth(section.bossHealthMultiplier * activeTimeline.DifficultyForCycle(cycle).Health);
+                });
+                yield return new WaitUntil(() => _enemyList.Count == 0);
                 yield break;
             }
-            var spawns = EncounterTimelineCompiler.Compile(encounterTimeline, index, cycle);
-            EncounterElapsed = 0f;
-            _nextEncounterVolley = 0f;
+            var spawns = EncounterTimelineCompiler.Compile(activeTimeline, index, cycle);
             _encounterRunning = true;
             foreach (var spawn in spawns)
             {
-                // Emit all due entries in this frame, preserving simultaneous formations.
-                if (GameManager.GameState != GameState.Play || EncounterElapsed < spawn.SpawnAt || _enemyList.Count >= encounterTimeline.maxActiveEnemies)
-                    yield return new WaitUntil(() => GameManager.GameState == GameState.Play && EncounterElapsed >= spawn.SpawnAt && _enemyList.Count < encounterTimeline.maxActiveEnemies);
+                if (GameManager.GameState != GameState.Play || EncounterElapsed < spawn.SpawnAt || _enemyList.Count >= activeTimeline.maxActiveEnemies)
+                    yield return new WaitUntil(() => GameManager.GameState == GameState.Play && EncounterElapsed >= spawn.SpawnAt && _enemyList.Count < activeTimeline.maxActiveEnemies);
                 PoolManger.Release(spawn.Prefab, Vector3.zero, Quaternion.identity, instance =>
                 {
                     _enemyList.Add(instance);
                     instance.GetComponent<EnemyController>().ConfigureAuthoredEncounter(spawn, this);
                 });
             }
-            yield return _waitUntilAllEnemyDead;
+            yield return new WaitUntil(() => _enemyList.Count == 0);
             _encounterRunning = false;
             ClearEncounterProjectiles();
         }
 
-        IEnumerator SpawnEncounterWave()
-        {
-            var plans = EncounterChapter.CreateWave(_waveNumber, encounterSeed, enemies.Length);
-            for (int phase = 0; phase < plans.Length; phase++)
-            {
-                var plan = plans[phase];
-                EncounterStatus = EncounterChapter.Name(plan.Kind) + "  " + (phase + 1) + "/" + plans.Length;
-                EncounterHint = EncounterChapter.Hint(plan.Kind);
-                EncounterElapsed = 0f;
-                _nextEncounterVolley = 0f;
-                _encounterRunning = true;
-                foreach (var spawn in plan.Spawns)
-                {
-                    yield return new WaitUntil(() => GameManager.GameState == GameState.Play && EncounterElapsed >= spawn.SpawnAt && _enemyList.Count < EncounterChapter.MaxActiveEnemies);
-                    PoolManger.Release(enemies[spawn.EnemyIndex], Vector3.zero, Quaternion.identity, instance =>
-                    {
-                        instance.GetComponent<EnemyController>().ConfigureEncounter(spawn, this);
-                        // Register before OnEnable: a late spawn can already be past its exit time.
-                        _enemyList.Add(instance);
-                    });
-                }
-                yield return _waitUntilAllEnemyDead;
-                _encounterRunning = false;
-                ClearEncounterProjectiles();
-                if (phase + 1 < plans.Length) yield return new WaitForSeconds(1.2f);
-            }
-        }
-    
         public void RemoveEnemyFromList(GameObject enemy) => _enemyList.Remove(enemy);
-
-        public void RemoveEscapedEnemy(GameObject enemy)
-        {
-            if (_enemyList.Remove(enemy)) EncounterEscaped++;
-        }
+        public void RemoveEscapedEnemy(GameObject enemy) { if (_enemyList.Remove(enemy)) EncounterEscaped++; }
     }
 }

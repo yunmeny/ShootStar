@@ -5,7 +5,6 @@ public class Enemy : Character
 {
     [SerializeField] int deathEnergyBonus = 3;
     [SerializeField] int deathScore = 500;
-    [SerializeField] int waveHealthBonus = 10;
     
     LootSpawner _lootSpawner;
     private float baseMaxHp;
@@ -22,8 +21,7 @@ public class Enemy : Character
     
     protected override void OnEnable()
     {
-        SetHealthValue(EenemyManager.Instance.WaveNumber);
-        maxHp *= nextEncounterHealthMultiplier;
+        maxHp = baseMaxHp * nextEncounterHealthMultiplier;
         nextEncounterHealthMultiplier = 1f;
 
         base.OnEnable();
@@ -46,6 +44,5 @@ public class Enemy : Character
         player.Die();
     }
 
-    private void SetHealthValue(int wave) => maxHp = (int)(baseMaxHp * (1+wave*waveHealthBonus/100f));
     
 }
