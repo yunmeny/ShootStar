@@ -17,9 +17,14 @@ namespace Core.SystemModules
         public readonly Vector2 Offset;
         public readonly bool CanFire;
         readonly SampledEncounterSpeed speedCurve;
+        // Authoring identity is only used by the timeline editor to select compiled paths.
+        public readonly int FormationIndex;
+        public readonly EncounterEnemyGroup AuthoringGroup;
+        public readonly EncounterTimelineClip AuthoringClip;
 
-        public AuthoredEncounterSpawn(EncounterEnemyGroup group, int index, float clipTime, string label, EncounterDifficulty difficulty, int movementSeed)
+        public AuthoredEncounterSpawn(EncounterEnemyGroup group, int index, float clipTime, string label, EncounterDifficulty difficulty, int movementSeed, EncounterTimelineClip sourceClip = null)
         {
+            AuthoringGroup = group; AuthoringClip = sourceClip; FormationIndex = index;
             Prefab = group.enemy.prefab;
             Movement = group.movementOverride ? group.movementOverride : group.enemy.movement;
             Attack = group.attackOverride ? group.attackOverride : group.enemy.attack;
@@ -88,7 +93,7 @@ namespace Core.SystemModules
                     }
                     foreach (var group in wave.groups)
                         for (int index = 0; index < group.count; index++)
-                            result.Add(new AuthoredEncounterSpawn(group, index, time, clip.label + " / " + wave.name, timeline.DifficultyForCycle(cycle), MovementSeed(timeline.seed, sectionIndex, cycle, result.Count)));
+                            result.Add(new AuthoredEncounterSpawn(group, index, time, clip.label + " / " + wave.name, timeline.DifficultyForCycle(cycle), MovementSeed(timeline.seed, sectionIndex, cycle, result.Count), clip));
                 }
             }
             // Stable ordering matters when simultaneous entries compete for the global budget.

@@ -19,8 +19,8 @@ MonoBehaviour:
     y: 0.1
     width: 0.35
     height: 0.8
-  entryFraction: 0.4
+  entryFraction: 0.45
   residenceDuration: 8
   wanderInterval: 1.5
   exitDirection: 1
-  exitMargin: 0.2
+  exitMargin: 1

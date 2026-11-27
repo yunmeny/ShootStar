@@ -34,3 +34,10 @@
 .resident-entry { color: rgb(120, 193, 255); }
 .resident-stay { color: rgb(112, 235, 163); }
 .resident-exit { color: rgb(255, 163, 101); }
+
+.trajectory-canvas { flex-grow: 1; min-height: 100px; overflow: hidden; background-color: rgb(18, 25, 38); position: relative; }
+.trajectory-controls { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-top: 4px; }
+.trajectory-controls > * { margin-right: 6px; flex-shrink: 0; }
+.trajectory-controls .unity-base-field__label { min-width: 45px; }
+.trajectory-selection, .trajectory-help { flex-shrink: 0; white-space: normal; color: rgb(180, 200, 217); margin-top: 3px; margin-bottom: 3px; }
+.trajectory-handle-label { position: absolute; font-size: 10px; color: rgb(240, 240, 220); background-color: rgba(18, 25, 38, 0.8); }

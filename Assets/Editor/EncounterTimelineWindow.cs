@@ -13,7 +13,22 @@ public sealed class EncounterTimelineWindow : EditorWindow
     [SerializeField] int clipIndex = -1;
     [SerializeField] float pixelsPerSecond = 24f;
     VisualElement lanes, details, preview, sectionList;
-    Label validation, previewCaption;
+    Label validation, previewCaption, trajectorySelection, trajectoryTiming;
+    EncounterTrajectoryCanvas trajectoryCanvas;
+    DropdownField trajectoryGroups;
+    int trajectoryGroupIndex, trajectoryCandidateIndex;
+    DropdownField trajectoryCandidates;
+    EncounterDefinition EditingWave
+    {
+        get
+        {
+            var clip = SelectedClip();
+            if (clip == null) return null;
+            if (!clip.randomize) return clip.wave;
+            return clip.candidates.Count > 0 ? clip.candidates[Mathf.Clamp(trajectoryCandidateIndex, 0, clip.candidates.Count - 1)]?.wave : null;
+        }
+    }
+    EncounterEnemyGroup EditingGroup => EditingWave && EditingWave.groups.Count > 0 ? EditingWave.groups[Mathf.Clamp(trajectoryGroupIndex, 0, EditingWave.groups.Count - 1)] : null;
     Slider scrubber, zoomSlider;
     IntegerField cycleField;
     [SerializeField] int previewCycle;
@@ -91,7 +106,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
             value => EditorPrefs.SetFloat(LayoutKey + ".Details", value)) { name = "detailsSplit" };
         sectionsSplit.Second.Add(detailsSplit);
         var center = detailsSplit.First; center.AddToClassList("center");
-        previewSplit = new RatioSplitView(true, EditorPrefs.GetFloat(LayoutKey + ".Preview", 0.50f), 130f, 180f,
+        previewSplit = new RatioSplitView(true, EditorPrefs.GetFloat(LayoutKey + ".Preview", 0.50f), 130f, 400f,
             value => EditorPrefs.SetFloat(LayoutKey + ".Preview", value)) { name = "previewSplit" };
         center.Add(previewSplit);
         var timelinePane = previewSplit.First;
@@ -118,9 +133,36 @@ public sealed class EncounterTimelineWindow : EditorWindow
             e.StopPropagation();
         });
         previewCaption = new Label("计划轨迹预览（不模拟击杀或预算排队）"); previewCaption.AddToClassList("preview-caption"); previewPane.Add(previewCaption);
-        preview = new VisualElement { name = "trajectoryPreview" }; preview.AddToClassList("preview"); previewPane.Add(preview);
-        preview.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) rootVisualElement.Focus(); });
-        preview.RegisterCallback<GeometryChangedEvent>(_ => DrawPreview());
+        var editControls = new VisualElement(); editControls.AddToClassList("trajectory-controls");
+        trajectoryCandidates = new DropdownField("候选波次");
+        trajectoryCandidates.RegisterValueChangedCallback(_ => { trajectoryCandidateIndex = trajectoryCandidates.index; trajectoryGroupIndex = 0; ShowDetails(); });
+        editControls.Add(trajectoryCandidates);
+        trajectoryGroups = new DropdownField("敌人组");
+        trajectoryGroups.RegisterValueChangedCallback(_ => { trajectoryGroupIndex = trajectoryGroups.index; ShowDetails(); });
+        editControls.Add(trajectoryGroups);
+        var formation = new Toggle("编队编辑"); formation.RegisterValueChangedCallback(e => { trajectoryCanvas.EditFormation = e.newValue; DrawPreview(); }); editControls.Add(formation);
+        var snap = new Toggle("吸附 0.05") { value = true }; snap.RegisterValueChangedCallback(e => trajectoryCanvas.Snap = e.newValue); editControls.Add(snap);
+        editControls.Add(new Button(() => trajectoryCanvas.ResetView()) { text = "重置视图" });
+        editControls.Add(new Button(CloneSelectedTrajectory) { text = "复制为当前片段专用" });
+        previewPane.Add(editControls);
+        var timingControls = new VisualElement(); timingControls.AddToClassList("trajectory-controls");
+        var timeMarkers = new Toggle("等时点") { value = true, name = "showTimeMarkers" };
+        timeMarkers.RegisterValueChangedCallback(e => { trajectoryCanvas.ShowTimeMarkers = e.newValue; DrawPreview(); }); timingControls.Add(timeMarkers);
+        var interval = new FloatField("间隔（秒）") { value = 0.5f, isDelayed = true, name = "timeMarkerInterval" };
+        interval.RegisterValueChangedCallback(e =>
+        {
+            float value = float.IsNaN(e.newValue) || float.IsInfinity(e.newValue) ? 0.5f : Mathf.Max(0.05f, e.newValue);
+            interval.SetValueWithoutNotify(value); trajectoryCanvas.TimeMarkerInterval = value; DrawPreview();
+        }); timingControls.Add(interval); previewPane.Add(timingControls);
+        trajectoryTiming = new Label(); trajectoryTiming.AddToClassList("trajectory-help"); previewPane.Add(trajectoryTiming);
+        trajectorySelection = new Label(); trajectorySelection.AddToClassList("trajectory-selection"); previewPane.Add(trajectorySelection);
+        trajectoryCanvas = new EncounterTrajectoryCanvas(() => { playingPreview = false; RefreshPlan(); }, ShowDetails);
+        preview = trajectoryCanvas; previewPane.Add(preview);
+        var canvasHelp = new Label("左键拖动手柄 · 滚轮缩放 · 中键／Alt+左键平移 · Shift 临时关闭吸附 · 白框为游戏视口（含屏外空间）");
+        canvasHelp.AddToClassList("trajectory-help"); previewPane.Add(canvasHelp);
+        var aspect = new DropdownField("画幅", new List<string> { "Game View", "16:9", "4:3", "9:16" }, 0);
+        aspect.RegisterValueChangedCallback(e => { trajectoryCanvas.Aspect = e.newValue == "16:9" ? 16f / 9f : e.newValue == "4:3" ? 4f / 3f : e.newValue == "9:16" ? 9f / 16f : GameViewAspect(); trajectoryCanvas.ResetView(); });
+        trajectoryCanvas.Aspect = GameViewAspect(); previewPane.Add(aspect);
         var playback = new VisualElement(); playback.style.flexDirection = FlexDirection.Row;
         playback.Add(new Button(TogglePreview) { text = "播放 / 暂停", tooltip = "空格" });
         cycleField = new IntegerField("预览轮次") { value = previewCycle + 1, isDelayed = true, tooltip = "第 1 轮为初始难度；后续轮次应用时间线的成长设置，超过上限后难度保持。" };
@@ -218,6 +260,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
 
     void OnKeyDown(KeyDownEvent e)
     {
+        if (trajectoryCanvas != null && trajectoryCanvas.IsDragging) { ConsumeKey(e); return; }
         if (draggingClip) return;
         if (e.actionKey && e.keyCode == KeyCode.S) { Save(); ConsumeKey(e); return; }
         if (FieldHasFocus() || e.altKey) return;
@@ -355,6 +398,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
 
     void ShowDetails()
     {
+        DrawPreview();
         details.Unbind(); details.Clear(); detailsObject?.Dispose(); detailsObject = null;
         if (!timeline || Section == null) return;
         detailsObject = new SerializedObject(timeline);
@@ -375,7 +419,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
                 AddProperty(details, candidates, "候选波次与权重");
             }
             else AddProperty(details, clip.FindPropertyRelative("wave"), "波次资产");
-            wave = SelectedClip().wave;
+            wave = EditingWave;
         }
         else
         {
@@ -443,42 +487,80 @@ public sealed class EncounterTimelineWindow : EditorWindow
         }
     }
 
+    static float GameViewAspect()
+    {
+        var size = Handles.GetMainGameViewSize();
+        return size.x > 0f && size.y > 0f ? size.x / size.y : 16f / 9f;
+    }
+
     void DrawPreview()
     {
-        if (preview == null || scrubber == null) return;
-        preview.Clear();
-        float width = preview.contentRect.width, height = preview.contentRect.height;
-        int active = 0;
-        var areas = new HashSet<Rect>();
+        if (trajectoryCanvas == null || scrubber == null) return;
+        var clip = SelectedClip(); var wave = EditingWave;
+        var candidateNames = new List<string>();
+        if (clip != null && clip.randomize)
+            for (int i = 0; i < clip.candidates.Count; i++) candidateNames.Add((i + 1) + ". " + (clip.candidates[i]?.wave ? clip.candidates[i].wave.name : "缺失波次"));
+        trajectoryCandidates.style.display = candidateNames.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        trajectoryCandidates.choices = candidateNames;
+        if (candidateNames.Count > 0) trajectoryCandidates.SetValueWithoutNotify(candidateNames[Mathf.Clamp(trajectoryCandidateIndex, 0, candidateNames.Count - 1)]);
+        var groupNames = new List<string>();
+        if (wave)
+            for (int i = 0; i < wave.groups.Count; i++) groupNames.Add((i + 1) + ". " + (wave.groups[i]?.enemy ? wave.groups[i].enemy.name : "缺失原型"));
+        trajectoryGroups.choices = groupNames; trajectoryGroups.SetEnabled(groupNames.Count > 0);
+        trajectoryGroupIndex = Mathf.Clamp(trajectoryGroupIndex, 0, Mathf.Max(0, groupNames.Count - 1));
+        trajectoryGroups.SetValueWithoutNotify(groupNames.Count > 0 ? groupNames[trajectoryGroupIndex] : "请选择片段");
+        var group = EditingGroup;
+        var selected = new List<AuthoredEncounterSpawn>();
+        float occurrence = float.PositiveInfinity;
         foreach (var spawn in previewSpawns)
-        {
-            float age = scrubber.value - spawn.SpawnAt;
-            if (age < 0f || age >= spawn.Lifetime || !(spawn.Movement is ResidentEncounterMovement resident)) continue;
-            var area = resident.PatrolBounds(spawn.Offset);
-            if (!areas.Add(area)) continue;
-            var bounds = new VisualElement { pickingMode = PickingMode.Ignore };
-            bounds.AddToClassList("resident-bounds");
-            bounds.style.left = area.xMin * width; bounds.style.top = (1f - area.yMax) * height;
-            bounds.style.width = area.width * width; bounds.style.height = area.height * height;
-            preview.Add(bounds);
-        }
+            if (spawn.AuthoringClip == clip && spawn.AuthoringGroup == group && spawn.FormationIndex == 0) { occurrence = spawn.SpawnAt; break; }
         foreach (var spawn in previewSpawns)
+            if (spawn.AuthoringClip == clip && spawn.AuthoringGroup == group && Mathf.Abs(spawn.SpawnAt - spawn.FormationIndex * group.spawnInterval - occurrence) < 0.001f) selected.Add(spawn);
+        bool illustrative = selected.Count == 0;
+        if (illustrative && wave && group != null && new List<string>(wave.Validate()).Count == 0)
+            for (int i = 0; i < group.count; i++) selected.Add(new AuthoredEncounterSpawn(group, i, clip.startTime, clip.label, timeline.DifficultyForCycle(previewCycle), unchecked(timeline.seed + i * 7919), clip));
+        trajectoryCanvas.Time = scrubber.value;
+        trajectoryCanvas.Spawns = selected.ToArray(); trajectoryCanvas.BackgroundSpawns = previewSpawns;
+        trajectoryCanvas.SetTarget(wave, group);
+        trajectoryTiming.text = !trajectoryCanvas.ShowTimeMarkers ? "等时点已隐藏。" :
+            "等时点每 " + trajectoryCanvas.EffectiveTimeMarkerInterval.ToString("0.###") + " 秒 · 密集处慢／稀疏处快／停顿重叠 · 悬停查看时间与阶段" +
+            (trajectoryCanvas.EffectiveTimeMarkerInterval > trajectoryCanvas.TimeMarkerInterval + 0.0001f ? "（已自动加大间隔以限制点数）" : "");
+        trajectorySelection.text = !wave ? "选中片段后编辑轨迹；随机片段可选择候选波次。" :
+            "片段：" + clip.label + " ／ 波次：" + wave.name + " ／ 组 " + (trajectoryGroupIndex + 1) + " ／ 策略：" + (group?.Movement ? group.Movement.name : "缺失") + "（共享资产）" +
+            (illustrative ? " · 示意轨迹（本轮未抽中或关卡其它配置无效）" : clip.randomize ? " · 完整轨迹显示首次抽中的实例。" : "");
+        previewCaption.text = "轨迹编辑与计划预览 · 第 " + (previewCycle + 1) + " 轮 · " + scrubber.value.ToString("0.0") + "s（不模拟击杀／预算排队）";
+    }
+
+    void CloneSelectedTrajectory()
+    {
+        var wave = EditingWave; var group = EditingGroup; var clip = SelectedClip();
+        if (!wave || group == null || !group.Movement || trajectoryCanvas.IsDragging) return;
+        string path = EditorUtility.SaveFilePanelInProject("复制波次与策略", wave.name + "_独立", "asset", "保存当前片段专用波次；移动与速度策略一起复制。");
+        if (string.IsNullOrEmpty(path)) return;
+        CloneTrajectoryAssets(clip, trajectoryCandidateIndex, trajectoryGroupIndex, path);
+        RefreshPlan(); ShowDetails();
+    }
+
+    void CloneTrajectoryAssets(EncounterTimelineClip clip, int candidate, int groupIndex, string path)
+    {
+        path = AssetDatabase.GenerateUniqueAssetPath(path);
+        var source = clip.randomize ? clip.candidates[candidate].wave : clip.wave;
+        var copy = Instantiate(source); copy.name = System.IO.Path.GetFileNameWithoutExtension(path);
+        var group = copy.groups[groupIndex];
+        string folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+        var movement = Instantiate(group.Movement); movement.name = copy.name + "_移动";
+        AssetDatabase.CreateAsset(movement, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + movement.name + ".asset"));
+        group.movementOverride = movement;
+        if (group.speedOverride)
         {
-            float age = scrubber.value - spawn.SpawnAt;
-            if (age < 0f || age >= spawn.Lifetime) continue;
-            var p = spawn.PositionAtAge(age);
-            if (p.x < 0f || p.x > 1f || p.y < 0f || p.y > 1f) continue;
-            active++;
-            var phase = spawn.PhaseAtAge(age);
-            string phaseLabel = phase == EncounterMovementPhase.Entry ? "入场" : phase == EncounterMovementPhase.Residence ? "驻留" : phase == EncounterMovementPhase.Exit ? "退场" : "穿场";
-            var dot = new Label("◀"); dot.AddToClassList("enemyDot");
-            if (phase == EncounterMovementPhase.Entry) dot.AddToClassList("resident-entry");
-            if (phase == EncounterMovementPhase.Residence) dot.AddToClassList("resident-stay");
-            if (phase == EncounterMovementPhase.Exit) dot.AddToClassList("resident-exit");
-            dot.tooltip = spawn.Label + " / " + spawn.Prefab.name + " / " + phaseLabel;
-            dot.style.left = p.x * width - 7f; dot.style.top = (1f - p.y) * height - 8f; preview.Add(dot);
+            var speed = Instantiate(group.speedOverride); speed.name = copy.name + "_速度";
+            AssetDatabase.CreateAsset(speed, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + speed.name + ".asset")); group.speedOverride = speed;
         }
-        previewCaption.text = "计划轨迹预览 · 第 " + (previewCycle + 1) + " 轮 · " + scrubber.value.ToString("0.0") + "s · 屏内 " + active + " 架 · 蓝入场／绿驻留／橙退场（不模拟击杀／预算排队）";
+        AssetDatabase.CreateAsset(copy, path);
+        Undo.RecordObject(timeline, "使用独立波次与策略");
+        if (clip.randomize) clip.candidates[candidate].wave = copy; else clip.wave = copy;
+        EditorUtility.SetDirty(timeline);
+        AssetDatabase.SaveAssetIfDirty(copy);
     }
 
     void Tick()
@@ -550,7 +632,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
             float available = Available;
             if (available <= 0f) return;
             float lower = Mathf.Min(minFirst, available * 0.45f);
-            float upper = Mathf.Max(lower, available - Mathf.Min(minSecond, available * 0.45f));
+            float upper = Mathf.Max(lower, available - Mathf.Min(minSecond, available * (vertical ? 0.75f : 0.45f)));
             First.style.flexBasis = Mathf.Clamp(available * Ratio, lower, upper);
         }
 
