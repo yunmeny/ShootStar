@@ -18,8 +18,8 @@ MonoBehaviour:
     count: 1
     startTime: 0
     spawnInterval: 0
-    lifetime: 26.923077
-    offset: {x: 0, y: 0.050000012}
+    lifetime: 6
+    offset: {x: 0, y: -0.5}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 0}
     attackOverride: {fileID: 0}
@@ -30,9 +30,9 @@ MonoBehaviour:
     fireInterval: 5.4
   - enemy: {fileID: 11400000, guid: c87a9f8d07dec66449fbc91d61cd5ff0, type: 2}
     count: 4
-    startTime: 18
+    startTime: 3
     spawnInterval: 0
-    lifetime: 8.536585
+    lifetime: 3
     offset: {x: 0, y: 0.22000003}
     formationSpacing: {x: 0, y: -0.14}
     movementOverride: {fileID: 0}

@@ -9,13 +9,6 @@ namespace Core.SystemModules
         private GameState _gameState = GameState.Start;
         public GameMode Mode { get; private set; } = GameMode.Story;
         public bool Victory { get; private set; }
-        public bool IsBuildTest => Mode == GameMode.BuildTest || Mode == GameMode.MissileTest || Mode == GameMode.ManeuverTest;
-        public bool IsEncounterTest => Mode == GameMode.EncounterMainGun || Mode == GameMode.EncounterMissiles || Mode == GameMode.EncounterManeuver;
-        public bool IsTestChapter => IsBuildTest || IsEncounterTest;
-        public BuildFocus TestFocus => Mode == GameMode.BuildTest || Mode == GameMode.EncounterMainGun ? BuildFocus.MainGun :
-            Mode == GameMode.MissileTest || Mode == GameMode.EncounterMissiles ? BuildFocus.Missiles :
-            Mode == GameMode.ManeuverTest || Mode == GameMode.EncounterManeuver ? BuildFocus.Maneuver : BuildFocus.None;
-
         public void BeginRun(GameMode mode)
         {
             Mode = mode;
@@ -36,6 +29,6 @@ namespace Core.SystemModules
         }
     }
 
-    public enum GameMode { Story, Endless, BuildTest, MissileTest, ManeuverTest, EncounterMainGun, EncounterMissiles, EncounterManeuver }
+    public enum GameMode { Story, Endless }
     public enum GameState { Start, Play, Pause, GameOver, Scoring, Options, UpgradeSelection }
 }

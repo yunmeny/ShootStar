@@ -1,0 +1,155 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 063e53beb7682054aa1cea64d3cc843a, type: 3}
+  m_Name: EndlessEncounterTimeline
+  m_EditorClassIdentifier: Assembly-CSharp::Core.SystemModules.EncounterTimeline
+  seed: 5103
+  endless:
+    enabled: 1
+    loopStartSection: 1
+    difficultyCapCycle: 10
+    healthPerCycle: 0.2
+    damagePerCycle: 0.1
+    movementPerCycle: 0.05
+    fireRatePerCycle: 0.05
+  maxActiveEnemies: 6
+  maxActiveProjectiles: 18
+  maxVolleyProjectiles: 3
+  minVolleyGap: 0.8
+  sections:
+  - label: "\u5F00\u573A\u822A\u7EBF\uFF08\u4EC5\u9996\u8F6E\uFF09"
+    hint: "\u540C\u4E00\u822A\u7EBF\u8FDE\u7EED\u5165\u573A\u3002\u8C03\u6574 count
+      \u548C spawnInterval \u4FEE\u6539\u5BC6\u5EA6\u3002"
+    boss: 0
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips:
+    - label: "\u5355\u5217\u7A7F\u573A"
+      startTime: 0
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
+      candidates: []
+  - label: "\u968F\u673A\u7F16\u961F"
+    hint: "\u672C\u8F6E\u968F\u673A\u7F16\u6392\uFF1B\u4E0B\u4E00\u8F6E\u91CD\u65B0\u62BD\u53D6\u3002"
+    boss: 0
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips:
+    - label: "\u968F\u673A\u589E\u63F4"
+      startTime: 0
+      randomize: 1
+      windowEnd: 6
+      occurrences: 3
+      wave: {fileID: 0}
+      candidates:
+      - wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
+        weight: 2
+      - wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
+        weight: 2
+      - wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
+        weight: 1
+  - label: "\u673A\u52A8\u589E\u63F4"
+    hint: "\u56FA\u5B9A\u822A\u7EBF\u4E0E\u968F\u673A\u589E\u63F4\u91CD\u53E0\u3002"
+    boss: 0
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips:
+    - label: "\u4E0A\u4E0B\u53CC\u5217"
+      startTime: 0
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
+      candidates: []
+    - label: "\u968F\u673A\u589E\u63F4"
+      startTime: 7
+      randomize: 1
+      windowEnd: 14
+      occurrences: 2
+      wave: {fileID: 0}
+      candidates:
+      - wave: {fileID: 11400000, guid: d771d926ab4abff4f927c5421b90ab60, type: 2}
+        weight: 2
+      - wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
+        weight: 1
+  - label: "\u5FEB\u6162\u4EA4\u53E0"
+    hint: 
+    boss: 0
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips:
+    - label: "\u5FEB\u6162\u673A\u7A7F\u573A"
+      startTime: 0
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: 768a3dc0eeab0bb499ab33ec94497fcb, type: 2}
+      candidates: []
+    - label: "\u968F\u673A\u589E\u63F4"
+      startTime: 8
+      randomize: 1
+      windowEnd: 14
+      occurrences: 2
+      wave: {fileID: 0}
+      candidates:
+      - wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
+        weight: 2
+      - wave: {fileID: 11400000, guid: d771d926ab4abff4f927c5421b90ab60, type: 2}
+        weight: 1
+  - label: "\u7EFC\u5408\u63A8\u8FDB"
+    hint: 
+    boss: 0
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips:
+    - label: "\u5355\u5217\u7A7F\u573A"
+      startTime: 0
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
+      candidates: []
+    - label: "\u4E0A\u4E0B\u53CC\u5217"
+      startTime: 6
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
+      candidates: []
+    - label: "\u56DB\u673A\u7EB5\u5217"
+      startTime: 12
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
+      wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
+      candidates: []
+    - label: "\u968F\u673A\u589E\u63F4"
+      startTime: 18
+      randomize: 1
+      windowEnd: 25
+      occurrences: 2
+      wave: {fileID: 0}
+      candidates:
+      - wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
+        weight: 1
+      - wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
+        weight: 1
+      - wave: {fileID: 11400000, guid: d771d926ab4abff4f927c5421b90ab60, type: 2}
+        weight: 1
+  - label: "\u8F6E\u6B21 Boss"
+    hint: "\u51FB\u8D25\u540E\u6539\u88C5\u5E76\u8FDB\u5165\u4E0B\u4E00\u8F6E\u3002"
+    boss: 1
+    bossHealthMultiplier: 1.7
+    offerUpgrade: 1
+    clips: []

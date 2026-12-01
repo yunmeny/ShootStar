@@ -95,9 +95,6 @@ namespace Core.UI
             summary.text = "已改装 " + run.Selections + " 次  |  主炮伤害 " + run.MainGunDamageMultiplier.ToString("0.00") +
                 " 倍  |  射速 " + run.FireRateMultiplier.ToString("0.00") + " 倍  |  机体 " + run.HullMultiplier.ToString("0.00") + " 倍\n" +
                 BuildSummary(run);
-            if (GameManager.Instance.IsTestChapter)
-                heading.text = FocusName(GameManager.Instance.TestFocus) +
-                    (GameManager.Instance.IsEncounterTest ? "遭遇试炼 " : "改装试炼 ") + wave + " / 6 已完成";
             root.SetActive(true);
             if (UIInput.Instance) UIInput.Instance.EnableUIInput();
             StartCoroutine(ArmAfterRelease());
@@ -109,17 +106,6 @@ namespace Core.UI
             string missile = run.HasReclaimer ? "弹头回收" : run.HasChainDetonation ? "连锁引爆" : run.HasWideWarhead ? "扩域爆炸" : "标准";
             string maneuver = run.HasOverdriveRelay ? "极速继电" : run.HasKineticBattery ? "动能电池" : run.HasSlipstream ? "翻滚加速" : "标准";
             return "主炮：" + main + "  |  导弹：" + missile + "  |  机动：" + maneuver;
-        }
-
-        private static string FocusName(BuildFocus focus)
-        {
-            switch (focus)
-            {
-                case BuildFocus.MainGun: return "主炮";
-                case BuildFocus.Missiles: return "导弹";
-                case BuildFocus.Maneuver: return "机动";
-                default: return "";
-            }
         }
 
         private IEnumerator ArmAfterRelease()

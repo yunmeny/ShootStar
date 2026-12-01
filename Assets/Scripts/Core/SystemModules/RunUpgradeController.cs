@@ -55,7 +55,7 @@ namespace Core.SystemModules
                 screen.Initialize(this);
             }
 
-            Choices = Run.RollChoices(random, GameManager.Instance.TestFocus);
+            Choices = Run.RollChoices(random);
             IsChoosing = true;
             TimeController.Instance.BeginUpgradeSelection();
             player.BeginUpgradeSelection();

@@ -1,9 +1,21 @@
-.body { flex-grow: 1; flex-direction: row; }
+.body { flex-grow: 1; }
+.ratio-split { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.split-horizontal { flex-direction: row; }
+.split-first { flex-grow: 0; flex-shrink: 0; min-width: 0; min-height: 0; overflow: hidden; }
+.split-second { flex-grow: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.split-divider { flex-shrink: 0; background-color: rgb(52, 58, 68); }
+.split-divider:hover { background-color: rgb(86, 157, 184); }
+.split-horizontal > .split-divider { width: 6px; cursor: resize-horizontal; }
+.split-vertical > .split-divider { height: 6px; cursor: resize-vertical; }
+.timeline-scroll { flex-grow: 1; min-height: 0; }
+.shortcut-help { padding: 6px 10px; white-space: normal; color: rgb(181, 194, 208); }
+.hidden { display: none; }
+.preview-caption { white-space: normal; }
 #intro, #dragHint { padding: 6px; white-space: normal; color: rgb(181, 194, 208); }
-.sections { width: 170px; flex-shrink: 0; padding: 6px; border-right-width: 1px; border-right-color: rgb(64, 69, 79); }
+.sections { padding: 6px; }
 .sections Button { min-height: 27px; white-space: normal; }
-.center { flex-grow: 1; min-width: 340px; padding: 6px; }
-.details { width: 325px; flex-shrink: 0; padding: 8px; border-left-width: 1px; border-left-color: rgb(64, 69, 79); }
+.center { padding: 6px; }
+.details { flex-grow: 1; min-width: 0; padding: 8px; }
 #detailTitle, #sectionTitle { -unity-font-style: bold; font-size: 14px; margin-bottom: 8px; }
 .clip { position: absolute; height: 43px; padding: 4px 8px; background-color: rgb(42, 84, 111); color: rgb(231, 242, 250); border-radius: 4px; overflow: hidden; }
 .randomClip { background-color: rgb(89, 65, 111); }
@@ -11,7 +23,21 @@
 .rulerTick { position: absolute; top: 6px; color: rgb(165, 183, 199); }
 .rowLabel { position: absolute; left: 4px; color: rgb(165, 183, 199); }
 #bossNote { margin-top: 40px; white-space: normal; }
-.preview { height: 210px; margin-top: 8px; margin-bottom: 8px; position: relative; background-color: rgb(18, 25, 38); border-width: 1px; border-color: rgb(68, 91, 116); overflow: hidden; }
+.preview { flex-grow: 1; min-height: 60px; margin-top: 8px; margin-bottom: 8px; position: relative; background-color: rgb(18, 25, 38); border-width: 1px; border-color: rgb(68, 91, 116); overflow: hidden; }
 .enemyDot { position: absolute; width: 16px; height: 20px; color: rgb(245, 202, 107); font-size: 18px; }
 .validation { max-height: 90px; padding: 6px 10px; white-space: normal; color: rgb(137, 204, 162); }
 .invalid { color: rgb(244, 162, 117); }
+
+.cycle-preview { margin-bottom: 4px; }
+
+.resident-bounds { position: absolute; border-width: 1px; border-color: rgba(112, 218, 163, 0.6); background-color: rgba(67, 160, 110, 0.08); }
+.resident-entry { color: rgb(120, 193, 255); }
+.resident-stay { color: rgb(112, 235, 163); }
+.resident-exit { color: rgb(255, 163, 101); }
+
+.trajectory-canvas { flex-grow: 1; min-height: 100px; overflow: hidden; background-color: rgb(18, 25, 38); position: relative; }
+.trajectory-controls { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-top: 4px; }
+.trajectory-controls > * { margin-right: 6px; flex-shrink: 0; }
+.trajectory-controls .unity-base-field__label { min-width: 45px; }
+.trajectory-selection, .trajectory-help { flex-shrink: 0; white-space: normal; color: rgb(180, 200, 217); margin-top: 3px; margin-bottom: 3px; }
+.trajectory-handle-label { position: absolute; font-size: 10px; color: rgb(240, 240, 220); background-color: rgba(18, 25, 38, 0.8); }

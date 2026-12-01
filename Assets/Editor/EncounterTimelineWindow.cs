@@ -13,8 +13,29 @@ public sealed class EncounterTimelineWindow : EditorWindow
     [SerializeField] int clipIndex = -1;
     [SerializeField] float pixelsPerSecond = 24f;
     VisualElement lanes, details, preview, sectionList;
-    Label validation, previewCaption;
-    Slider scrubber;
+    Label validation, previewCaption, trajectorySelection, trajectoryTiming;
+    EncounterTrajectoryCanvas trajectoryCanvas;
+    DropdownField trajectoryGroups;
+    int trajectoryGroupIndex, trajectoryCandidateIndex;
+    DropdownField trajectoryCandidates;
+    EncounterDefinition EditingWave
+    {
+        get
+        {
+            var clip = SelectedClip();
+            if (clip == null) return null;
+            if (!clip.randomize) return clip.wave;
+            return clip.candidates.Count > 0 ? clip.candidates[Mathf.Clamp(trajectoryCandidateIndex, 0, clip.candidates.Count - 1)]?.wave : null;
+        }
+    }
+    EncounterEnemyGroup EditingGroup => EditingWave && EditingWave.groups.Count > 0 ? EditingWave.groups[Mathf.Clamp(trajectoryGroupIndex, 0, EditingWave.groups.Count - 1)] : null;
+    Slider scrubber, zoomSlider;
+    IntegerField cycleField;
+    [SerializeField] int previewCycle;
+    ScrollView timelineScroll;
+    RatioSplitView sectionsSplit, detailsSplit, previewSplit;
+    const float MinZoom = 1f, MaxZoom = 120f;
+    string LayoutKey => "ShootStar.EncounterTimeline.Layout." + Application.dataPath;
     AuthoredEncounterSpawn[] previewSpawns = new AuthoredEncounterSpawn[0];
     bool playingPreview;
     bool draggingClip;
@@ -44,7 +65,10 @@ public sealed class EncounterTimelineWindow : EditorWindow
     public void CreateGUI()
     {
         minSize = new Vector2(1000f, 640f);
+        rootVisualElement.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
         rootVisualElement.Clear();
+        rootVisualElement.focusable = true;
+        rootVisualElement.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
         var sheet = AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/Editor/EncounterTimelineWindow.uss");
         if (sheet && !rootVisualElement.styleSheets.Contains(sheet)) rootVisualElement.styleSheets.Add(sheet);
         var toolbar = new Toolbar();
@@ -53,13 +77,23 @@ public sealed class EncounterTimelineWindow : EditorWindow
         assetField.RegisterValueChangedCallback(e => { timeline = e.newValue as EncounterTimeline; sectionIndex = 0; clipIndex = -1; Rebuild(); });
         toolbar.Add(assetField);
         toolbar.Add(new ToolbarButton(() => { timeline = CreateAsset<EncounterTimeline>("新关卡时间线"); if (timeline) { timeline.sections.Add(new EncounterTimelineSection()); EditorUtility.SetDirty(timeline); } CreateGUI(); }) { text = "新建时间线" });
+        var modes = new ToolbarMenu { text = "模式时间线" };
+        modes.menu.AppendAction("故事线", _ => SelectTimeline(AssetDatabase.LoadAssetAtPath<EncounterTimeline>(EncounterTimelineSamples.StoryPath)));
+        modes.menu.AppendAction("无尽线", _ => SelectTimeline(AssetDatabase.LoadAssetAtPath<EncounterTimeline>(EncounterTimelineSamples.EndlessPath)));
+        toolbar.Add(modes);
         toolbar.Add(new ToolbarButton(CreateWave) { text = "新建波次" });
-        toolbar.Add(new ToolbarButton(() => { timeline = EncounterTimelineSamples.EnsureSamples(); sectionIndex = 0; clipIndex = -1; CreateGUI(); }) { text = "打开示例" });
-        toolbar.Add(new ToolbarButton(AssetDatabase.SaveAssets) { text = "保存" });
+        toolbar.Add(new ToolbarButton(Save) { text = "保存", tooltip = "Ctrl/Cmd+S" });
+        toolbar.Add(new ToolbarButton(ResetLayout) { text = "重置布局" });
+        var shortcutHelp = new Label("空格 播放/暂停 · ←/→ 步进 0.1 秒（Shift：1 秒）· Home/End 起点/终点 · F 定位片段 · A 适应全部\nCtrl/Cmd+D 复制片段 · Delete/Backspace 删除片段 · Insert 添加片段 · Ctrl/Cmd+S 保存 · Ctrl/Cmd+Z 撤销 · Ctrl/Cmd+Shift+Z / Ctrl+Y 重做 · +/- 缩放 · Esc 暂停并取消选择");
+        shortcutHelp.AddToClassList("shortcut-help");
+        shortcutHelp.AddToClassList("hidden");
+        toolbar.Add(new ToolbarButton(() => shortcutHelp.EnableInClassList("hidden", !shortcutHelp.ClassListContains("hidden"))) { text = "快捷键" });
         rootVisualElement.Add(toolbar);
         rootVisualElement.Add(new Label("波次是可复用积木；段落之间清场／改装。段落内片段可重叠，随机区间按种子复现。") { name = "intro" });
-        var body = new VisualElement(); body.AddToClassList("body"); rootVisualElement.Add(body);
-        var left = new VisualElement(); left.AddToClassList("sections"); body.Add(left);
+        sectionsSplit = new RatioSplitView(false, EditorPrefs.GetFloat(LayoutKey + ".Sections", 0.18f), 150f, 620f,
+            value => EditorPrefs.SetFloat(LayoutKey + ".Sections", value)) { name = "sectionsSplit" };
+        sectionsSplit.AddToClassList("body"); rootVisualElement.Add(sectionsSplit);
+        var left = sectionsSplit.First; left.AddToClassList("sections");
         left.Add(new Label("关卡段落") { name = "sectionTitle" });
         sectionList = new ScrollView(); sectionList.style.flexGrow = 1; left.Add(sectionList);
         left.Add(new Button(() => Change(() => { timeline.sections.Add(new EncounterTimelineSection { label = "新段落" }); sectionIndex = timeline.sections.Count - 1; clipIndex = -1; })) { text = "+ 添加段落" });
@@ -67,18 +101,27 @@ public sealed class EncounterTimelineWindow : EditorWindow
         left.Add(new Button(() => MoveSection(-1)) { text = "↑ 上移段落" });
         left.Add(new Button(() => MoveSection(1)) { text = "↓ 下移段落" });
         left.Add(new Button(() => { if (Section != null) Change(() => { timeline.sections.RemoveAt(sectionIndex); sectionIndex = Mathf.Max(0, sectionIndex - 1); clipIndex = -1; }); }) { text = "删除段落" });
-        left.Add(new Button(ShowTimelineSettings) { text = "种子与预算" });
-        var center = new VisualElement(); center.AddToClassList("center"); body.Add(center);
+        left.Add(new Button(ShowTimelineSettings) { text = "关卡与无尽设置" });
+        detailsSplit = new RatioSplitView(false, EditorPrefs.GetFloat(LayoutKey + ".Details", 0.70f), 340f, 240f,
+            value => EditorPrefs.SetFloat(LayoutKey + ".Details", value)) { name = "detailsSplit" };
+        sectionsSplit.Second.Add(detailsSplit);
+        var center = detailsSplit.First; center.AddToClassList("center");
+        previewSplit = new RatioSplitView(true, EditorPrefs.GetFloat(LayoutKey + ".Preview", 0.50f), 130f, 400f,
+            value => EditorPrefs.SetFloat(LayoutKey + ".Preview", value)) { name = "previewSplit" };
+        center.Add(previewSplit);
+        var timelinePane = previewSplit.First;
+        var previewPane = previewSplit.Second;
         var controls = new Toolbar();
-        controls.Add(new ToolbarButton(() => Change(() => { if (Section != null && !Section.boss) { Section.clips.Add(new EncounterTimelineClip()); clipIndex = Section.clips.Count - 1; } })) { text = "+ 片段" });
-        controls.Add(new ToolbarButton(DuplicateClip) { text = "复制片段" });
-        controls.Add(new ToolbarButton(() => { if (SelectedClip() != null) Change(() => { Section.clips.RemoveAt(clipIndex); clipIndex = -1; }); }) { text = "删除片段" });
-        var zoom = new Slider("缩放", 8f, 60f) { value = pixelsPerSecond }; zoom.style.flexGrow = 1;
-        zoom.RegisterValueChangedCallback(e => { pixelsPerSecond = e.newValue; DrawTimeline(); }); controls.Add(zoom);
-        center.Add(controls);
-        var scroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal); scroll.style.flexGrow = 1;
-        lanes = new VisualElement(); lanes.style.position = Position.Relative; scroll.Add(lanes); center.Add(scroll);
-        center.Add(new Label("拖动色块调整时刻 · 点击编辑 · 可从 Project 拖入波次资产") { name = "dragHint" });
+        controls.Add(new ToolbarButton(AddClip) { text = "+ 片段", tooltip = "Insert：在当前预览时间添加" });
+        controls.Add(new ToolbarButton(DuplicateClip) { text = "复制片段", tooltip = "Ctrl/Cmd+D" });
+        controls.Add(new ToolbarButton(DeleteClip) { text = "删除片段", tooltip = "Delete / Backspace" });
+        zoomSlider = new Slider("缩放", MinZoom, MaxZoom) { value = pixelsPerSecond, tooltip = "+/-：缩放；A：适应全部" }; zoomSlider.style.flexGrow = 1;
+        zoomSlider.RegisterValueChangedCallback(e => SetZoom(e.newValue)); controls.Add(zoomSlider);
+        timelinePane.Add(controls);
+        timelineScroll = new ScrollView(ScrollViewMode.VerticalAndHorizontal); timelineScroll.AddToClassList("timeline-scroll");
+        lanes = new VisualElement { name = "timelineLanes" }; lanes.style.position = Position.Relative; timelineScroll.Add(lanes); timelinePane.Add(timelineScroll);
+        lanes.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) rootVisualElement.Focus(); });
+        timelinePane.Add(new Label("拖动色块调整时刻 · 点击编辑 · 可从 Project 拖入波次资产") { name = "dragHint" });
         lanes.RegisterCallback<DragUpdatedEvent>(e => { if (DraggedWave()) { DragAndDrop.visualMode = DragAndDropVisualMode.Copy; e.StopPropagation(); } });
         lanes.RegisterCallback<DragPerformEvent>(e =>
         {
@@ -89,18 +132,169 @@ public sealed class EncounterTimelineWindow : EditorWindow
             Change(() => { Section.clips.Add(new EncounterTimelineClip { label = wave.name, wave = wave, startTime = time }); clipIndex = Section.clips.Count - 1; });
             e.StopPropagation();
         });
-        previewCaption = new Label("计划轨迹预览（不模拟击杀或预算排队）"); center.Add(previewCaption);
-        preview = new VisualElement(); preview.AddToClassList("preview"); center.Add(preview);
-        preview.RegisterCallback<GeometryChangedEvent>(_ => DrawPreview());
+        previewCaption = new Label("计划轨迹预览（不模拟击杀或预算排队）"); previewCaption.AddToClassList("preview-caption"); previewPane.Add(previewCaption);
+        var editControls = new VisualElement(); editControls.AddToClassList("trajectory-controls");
+        trajectoryCandidates = new DropdownField("候选波次");
+        trajectoryCandidates.RegisterValueChangedCallback(_ => { trajectoryCandidateIndex = trajectoryCandidates.index; trajectoryGroupIndex = 0; ShowDetails(); });
+        editControls.Add(trajectoryCandidates);
+        trajectoryGroups = new DropdownField("敌人组");
+        trajectoryGroups.RegisterValueChangedCallback(_ => { trajectoryGroupIndex = trajectoryGroups.index; ShowDetails(); });
+        editControls.Add(trajectoryGroups);
+        var formation = new Toggle("编队编辑"); formation.RegisterValueChangedCallback(e => { trajectoryCanvas.EditFormation = e.newValue; DrawPreview(); }); editControls.Add(formation);
+        var snap = new Toggle("吸附 0.05") { value = true }; snap.RegisterValueChangedCallback(e => trajectoryCanvas.Snap = e.newValue); editControls.Add(snap);
+        editControls.Add(new Button(() => trajectoryCanvas.ResetView()) { text = "重置视图" });
+        editControls.Add(new Button(CloneSelectedTrajectory) { text = "复制为当前片段专用" });
+        previewPane.Add(editControls);
+        var timingControls = new VisualElement(); timingControls.AddToClassList("trajectory-controls");
+        var timeMarkers = new Toggle("等时点") { value = true, name = "showTimeMarkers" };
+        timeMarkers.RegisterValueChangedCallback(e => { trajectoryCanvas.ShowTimeMarkers = e.newValue; DrawPreview(); }); timingControls.Add(timeMarkers);
+        var interval = new FloatField("间隔（秒）") { value = 0.5f, isDelayed = true, name = "timeMarkerInterval" };
+        interval.RegisterValueChangedCallback(e =>
+        {
+            float value = float.IsNaN(e.newValue) || float.IsInfinity(e.newValue) ? 0.5f : Mathf.Max(0.05f, e.newValue);
+            interval.SetValueWithoutNotify(value); trajectoryCanvas.TimeMarkerInterval = value; DrawPreview();
+        }); timingControls.Add(interval); previewPane.Add(timingControls);
+        trajectoryTiming = new Label(); trajectoryTiming.AddToClassList("trajectory-help"); previewPane.Add(trajectoryTiming);
+        trajectorySelection = new Label(); trajectorySelection.AddToClassList("trajectory-selection"); previewPane.Add(trajectorySelection);
+        trajectoryCanvas = new EncounterTrajectoryCanvas(() => { playingPreview = false; RefreshPlan(); }, ShowDetails);
+        preview = trajectoryCanvas; previewPane.Add(preview);
+        var canvasHelp = new Label("左键拖动手柄 · 滚轮缩放 · 中键／Alt+左键平移 · Shift 临时关闭吸附 · 白框为游戏视口（含屏外空间）");
+        canvasHelp.AddToClassList("trajectory-help"); previewPane.Add(canvasHelp);
+        var aspect = new DropdownField("画幅", new List<string> { "Game View", "16:9", "4:3", "9:16" }, 0);
+        aspect.RegisterValueChangedCallback(e => { trajectoryCanvas.Aspect = e.newValue == "16:9" ? 16f / 9f : e.newValue == "4:3" ? 4f / 3f : e.newValue == "9:16" ? 9f / 16f : GameViewAspect(); trajectoryCanvas.ResetView(); });
+        trajectoryCanvas.Aspect = GameViewAspect(); previewPane.Add(aspect);
         var playback = new VisualElement(); playback.style.flexDirection = FlexDirection.Row;
-        playback.Add(new Button(() => { playingPreview = !playingPreview; previousTick = EditorApplication.timeSinceStartup; }) { text = "播放 / 暂停" });
+        playback.Add(new Button(TogglePreview) { text = "播放 / 暂停", tooltip = "空格" });
+        cycleField = new IntegerField("预览轮次") { value = previewCycle + 1, isDelayed = true, tooltip = "第 1 轮为初始难度；后续轮次应用时间线的成长设置，超过上限后难度保持。" };
+        cycleField.AddToClassList("cycle-preview");
+        cycleField.RegisterValueChangedCallback(e => { previewCycle = Mathf.Clamp(e.newValue, 1, 100000) - 1; cycleField.SetValueWithoutNotify(previewCycle + 1); RefreshPlan(); });
+        previewPane.Add(cycleField);
         scrubber = new Slider("时间（秒）", 0f, 30f) { showInputField = true }; scrubber.style.flexGrow = 1;
-        scrubber.RegisterValueChangedCallback(_ => DrawPreview()); playback.Add(scrubber); center.Add(playback);
-        var detailScroll = new ScrollView(); detailScroll.AddToClassList("details"); body.Add(detailScroll);
+        scrubber.RegisterValueChangedCallback(_ => DrawPreview()); playback.Add(scrubber); previewPane.Add(playback);
+        var detailScroll = new ScrollView(); detailScroll.AddToClassList("details"); detailsSplit.Second.Add(detailScroll);
         details = new VisualElement(); detailScroll.Add(details);
         details.RegisterCallback<SerializedPropertyChangeEvent>(_ => rootVisualElement.schedule.Execute(RefreshPlan));
         validation = new Label(); validation.AddToClassList("validation"); rootVisualElement.Add(validation);
+        rootVisualElement.Add(shortcutHelp);
         Rebuild();
+    }
+
+    void SelectTimeline(EncounterTimeline asset)
+    {
+        timeline = asset; sectionIndex = 0; clipIndex = -1; previewCycle = 0; CreateGUI();
+    }
+
+    void ResetLayout()
+    {
+        sectionsSplit?.SetRatio(0.18f, true);
+        detailsSplit?.SetRatio(0.70f, true);
+        previewSplit?.SetRatio(0.50f, true);
+    }
+
+    void Save()
+    {
+        rootVisualElement.Focus();
+        rootVisualElement.schedule.Execute(AssetDatabase.SaveAssets);
+    }
+
+    void TogglePreview()
+    {
+        playingPreview = !playingPreview;
+        previousTick = EditorApplication.timeSinceStartup;
+    }
+
+    void AddClip()
+    {
+        if (Section == null || Section.boss) return;
+        Change(() => { Section.clips.Add(new EncounterTimelineClip { startTime = scrubber.value }); clipIndex = Section.clips.Count - 1; });
+    }
+
+    void DeleteClip()
+    {
+        if (SelectedClip() == null) return;
+        Change(() => { Section.clips.RemoveAt(clipIndex); clipIndex = Mathf.Min(clipIndex, Section.clips.Count - 1); });
+    }
+
+    void SetZoom(float value)
+    {
+        pixelsPerSecond = Mathf.Clamp(value, MinZoom, MaxZoom);
+        zoomSlider.SetValueWithoutNotify(pixelsPerSecond);
+        DrawTimeline();
+    }
+
+    void FrameTimeline()
+    {
+        float width = timelineScroll.contentViewport.contentRect.width - 92f;
+        if (float.IsNaN(width) || width <= 0f) return;
+        SetZoom(width / Mathf.Max(1f, TimelineDuration()));
+        timelineScroll.scrollOffset = Vector2.zero;
+    }
+
+    void FrameClip()
+    {
+        var clip = SelectedClip();
+        if (clip == null) { FrameTimeline(); return; }
+        scrubber.value = Mathf.Clamp(clip.startTime, 0f, scrubber.highValue);
+        float width = timelineScroll.contentViewport.contentRect.width;
+        if (float.IsNaN(width) || width <= 0f) return;
+        timelineScroll.scrollOffset = new Vector2(Mathf.Max(0f, 72f + clip.startTime * pixelsPerSecond - width * 0.25f),
+            Mathf.Max(0f, clipIndex * 52f - 20f));
+    }
+
+    bool FieldHasFocus() => IsInputElement(rootVisualElement.focusController?.focusedElement as VisualElement);
+
+    static bool IsInputElement(VisualElement element)
+    {
+        for (; element != null; element = element.parent)
+            if (element is IMGUIContainer || element.ClassListContains("unity-base-field") || element.ClassListContains("unity-text-input")) return true;
+        return false;
+    }
+
+    static void ConsumeKey(KeyDownEvent e)
+    {
+        e.StopImmediatePropagation();
+#if !UNITY_2023_2_OR_NEWER
+        e.PreventDefault();
+#endif
+    }
+
+    void OnKeyDown(KeyDownEvent e)
+    {
+        if (trajectoryCanvas != null && trajectoryCanvas.IsDragging) { ConsumeKey(e); return; }
+        if (draggingClip) return;
+        if (e.actionKey && e.keyCode == KeyCode.S) { Save(); ConsumeKey(e); return; }
+        if (FieldHasFocus() || e.altKey) return;
+        bool handled = true;
+        if (e.actionKey)
+        {
+            switch (e.keyCode)
+            {
+                case KeyCode.D: DuplicateClip(); break;
+                case KeyCode.Z: if (e.shiftKey) Undo.PerformRedo(); else Undo.PerformUndo(); break;
+                case KeyCode.Y: Undo.PerformRedo(); break;
+                default: handled = false; break;
+            }
+        }
+        else
+        {
+            switch (e.keyCode)
+            {
+                case KeyCode.Space: TogglePreview(); break;
+                case KeyCode.LeftArrow: scrubber.value -= e.shiftKey ? 1f : 0.1f; break;
+                case KeyCode.RightArrow: scrubber.value += e.shiftKey ? 1f : 0.1f; break;
+                case KeyCode.Home: scrubber.value = 0f; break;
+                case KeyCode.End: scrubber.value = scrubber.highValue; break;
+                case KeyCode.Delete: case KeyCode.Backspace: DeleteClip(); break;
+                case KeyCode.Insert: AddClip(); break;
+                case KeyCode.F: FrameClip(); break;
+                case KeyCode.A: FrameTimeline(); break;
+                case KeyCode.Equals: case KeyCode.Plus: case KeyCode.KeypadPlus: SetZoom(pixelsPerSecond * 1.25f); break;
+                case KeyCode.Minus: case KeyCode.KeypadMinus: SetZoom(pixelsPerSecond / 1.25f); break;
+                case KeyCode.Escape: playingPreview = false; clipIndex = -1; DrawTimeline(); ShowDetails(); break;
+                default: handled = false; break;
+            }
+        }
+        if (handled) ConsumeKey(e);
     }
 
     void Change(Action action)
@@ -131,11 +325,15 @@ public sealed class EncounterTimelineWindow : EditorWindow
     {
         if (draggingClip) return;
         previewSpawns = new AuthoredEncounterSpawn[0];
+        bool canPreviewLoop = timeline && timeline.endless != null && timeline.endless.enabled && sectionIndex >= timeline.endless.loopStartSection;
+        if (!canPreviewLoop) previewCycle = 0;
+        cycleField.SetEnabled(canPreviewLoop);
+        cycleField.SetValueWithoutNotify(previewCycle + 1);
         var issues = timeline ? new List<string>(timeline.Validate()) : new List<string>();
         validation.text = !timeline ? "请选择或新建时间线，也可点击「打开示例」。" :
             issues.Count > 0 ? string.Join("\n", issues) : "配置有效 · 敌人到达预算上限时排队入场 · 各段落清场后推进";
         validation.EnableInClassList("invalid", issues.Count > 0);
-        if (timeline && Section != null && issues.Count == 0) previewSpawns = EncounterTimelineCompiler.Compile(timeline, sectionIndex);
+        if (timeline && Section != null && issues.Count == 0) previewSpawns = EncounterTimelineCompiler.Compile(timeline, sectionIndex, previewCycle);
         float duration = 10f;
         foreach (var spawn in previewSpawns) duration = Mathf.Max(duration, spawn.SpawnAt + spawn.Lifetime);
         scrubber.highValue = duration; scrubber.SetValueWithoutNotify(Mathf.Min(scrubber.value, duration));
@@ -146,15 +344,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
     {
         if (lanes == null) return;
         lanes.Clear();
-        float duration = scrubber == null ? 30f : scrubber.highValue;
-        if (Section != null)
-            foreach (var clip in Section.clips)
-            {
-                if (clip == null) continue;
-                float end = clip.randomize ? clip.windowEnd : clip.startTime;
-                if (!float.IsNaN(end) && !float.IsInfinity(end)) duration = Mathf.Max(duration, end + 5f);
-            }
-        if (float.IsNaN(duration) || float.IsInfinity(duration)) duration = 30f;
+        float duration = TimelineDuration();
         lanes.style.width = Mathf.Min(200000f, 72f + duration * pixelsPerSecond);
         lanes.style.height = Mathf.Max(190f, 38f + (Section == null ? 0 : Section.clips.Count) * 52f);
         double tickStep = Math.Max(5d, Math.Ceiling(duration / 500d) * 5d);
@@ -170,8 +360,9 @@ public sealed class EncounterTimelineWindow : EditorWindow
             int index = i; var clip = Section.clips[i]; if (clip == null) continue;
             if (float.IsNaN(clip.startTime) || float.IsInfinity(clip.startTime)) continue;
             var rowLabel = new Label("片段 " + (i + 1)); rowLabel.AddToClassList("rowLabel"); rowLabel.style.top = 40f + i * 52f; lanes.Add(rowLabel);
-            float length = clip.randomize ? clip.windowEnd - clip.startTime : clip.wave ? clip.wave.Duration : 3f;
+            float length = clip.randomize ? clip.windowEnd - clip.startTime : clip.wave ? timeline.WaveDuration(clip.wave, previewCycle) : 3f;
             var block = new Label((clip.randomize ? "随机 ×" + clip.occurrences + "  " : "") + clip.label + "\n" + clip.startTime.ToString("0.0") + "s" + (clip.randomize ? " – " + clip.windowEnd.ToString("0.0") + "s" : ""));
+            block.tooltip = clip.randomize ? "随机窗口只约束开始时刻；驻留与退场可延续到窗口外。" : "完整用时 " + length.ToString("0.0") + "s（包含驻留与退场）";
             block.AddToClassList("clip");
             if (clip.randomize) block.AddToClassList("randomClip");
             if (i == clipIndex) block.AddToClassList("selected");
@@ -179,15 +370,35 @@ public sealed class EncounterTimelineWindow : EditorWindow
             block.style.top = 34f + i * 52f;
             block.style.width = float.IsNaN(length) ? 100f : Mathf.Clamp(length * pixelsPerSecond, 100f, 200000f);
             block.AddManipulator(new ClipDragManipulator(
-                () => { clipIndex = index; ShowDetails(); },
+                () =>
+                {
+                    rootVisualElement.Focus(); clipIndex = index;
+                    foreach (var item in lanes.Query<Label>(className: "clip").ToList()) item.EnableInClassList("selected", item == block);
+                    ShowDetails();
+                },
                 delta => { float shift = Mathf.Max(-clip.startTime, Mathf.Round(delta / pixelsPerSecond * 10f) / 10f); Change(() => { clip.startTime += shift; if (clip.randomize) clip.windowEnd += shift; clipIndex = index; }); },
                 active => draggingClip = active));
             lanes.Add(block);
         }
     }
 
+    float TimelineDuration()
+    {
+        float duration = scrubber == null ? 30f : scrubber.highValue;
+        if (Section != null)
+            foreach (var clip in Section.clips)
+            {
+                if (clip == null) continue;
+                float end = clip.randomize ? clip.windowEnd : clip.startTime;
+                if (!float.IsNaN(end) && !float.IsInfinity(end)) duration = Mathf.Max(duration, end + 5f);
+            }
+        if (float.IsNaN(duration) || float.IsInfinity(duration)) duration = 30f;
+        return duration;
+    }
+
     void ShowDetails()
     {
+        DrawPreview();
         details.Unbind(); details.Clear(); detailsObject?.Dispose(); detailsObject = null;
         if (!timeline || Section == null) return;
         detailsObject = new SerializedObject(timeline);
@@ -208,12 +419,13 @@ public sealed class EncounterTimelineWindow : EditorWindow
                 AddProperty(details, candidates, "候选波次与权重");
             }
             else AddProperty(details, clip.FindPropertyRelative("wave"), "波次资产");
-            wave = SelectedClip().wave;
+            wave = EditingWave;
         }
         else
         {
             details.Add(new Label("段落设置") { name = "detailTitle" });
             foreach (var property in new[] { "label", "hint", "boss", "offerUpgrade" }) AddProperty(details, section.FindPropertyRelative(property));
+            if (Section.boss) AddProperty(details, section.FindPropertyRelative("bossHealthMultiplier"), "Boss 生命倍率");
         }
         details.Bind(detailsObject);
         if (wave)
@@ -221,6 +433,22 @@ public sealed class EncounterTimelineWindow : EditorWindow
             details.Add(new Button(() => Selection.activeObject = wave) { text = "在 Inspector 中打开波次" });
             details.Add(new Label("波次内容（共享资产，修改会影响所有引用）"));
             details.Add(new InspectorElement(wave));
+            var strategies = new HashSet<EncounterMovement>();
+            var speeds = new HashSet<EncounterSpeedProfile>();
+            foreach (var group in wave.groups)
+            {
+                if (group == null) continue;
+                if (group.Movement && strategies.Add(group.Movement))
+                {
+                    details.Add(new Label("移动策略（共享资产）：" + group.Movement.name));
+                    details.Add(new InspectorElement(group.Movement));
+                }
+                if (group.speedOverride && speeds.Add(group.speedOverride))
+                {
+                    details.Add(new Label("速度曲线（共享资产）：" + group.speedOverride.name));
+                    details.Add(new InspectorElement(group.speedOverride));
+                }
+            }
         }
     }
 
@@ -231,6 +459,15 @@ public sealed class EncounterTimelineWindow : EditorWindow
         detailsObject = new SerializedObject(timeline);
         details.Add(new Label("关卡设置") { name = "detailTitle" });
         foreach (var field in new[] { "seed", "maxActiveEnemies", "maxActiveProjectiles", "maxVolleyProjectiles", "minVolleyGap" }) AddProperty(details, detailsObject.FindProperty(field));
+        var endless = detailsObject.FindProperty("endless");
+        details.Add(new Label("无尽循环设置"));
+        AddProperty(details, endless.FindPropertyRelative("enabled"), "启用无尽循环");
+        AddProperty(details, endless.FindPropertyRelative("loopStartSection"), "循环起始段（从 0 开始）");
+        AddProperty(details, endless.FindPropertyRelative("difficultyCapCycle"), "难度成长轮数上限");
+        AddProperty(details, endless.FindPropertyRelative("healthPerCycle"), "每轮生命增量");
+        AddProperty(details, endless.FindPropertyRelative("damagePerCycle"), "每轮普通敌弹伤害增量");
+        AddProperty(details, endless.FindPropertyRelative("movementPerCycle"), "每轮普通敌机移速增量");
+        AddProperty(details, endless.FindPropertyRelative("fireRatePerCycle"), "每轮普通敌机射速增量");
         details.Bind(detailsObject);
     }
 
@@ -238,7 +475,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
     {
         var field = new PropertyField(property, label); parent.Add(field);
         field.RegisterCallback<SerializedPropertyChangeEvent>(_ => rootVisualElement.schedule.Execute(RefreshPlan));
-        if (property.name == "randomize")
+        if (property.name == "randomize" || property.name == "boss")
         {
             bool initial = property.boolValue;
             field.RegisterCallback<SerializedPropertyChangeEvent>(e => { if (e.changedProperty.boolValue != initial) rootVisualElement.schedule.Execute(ShowDetails); });
@@ -250,23 +487,80 @@ public sealed class EncounterTimelineWindow : EditorWindow
         }
     }
 
+    static float GameViewAspect()
+    {
+        var size = Handles.GetMainGameViewSize();
+        return size.x > 0f && size.y > 0f ? size.x / size.y : 16f / 9f;
+    }
+
     void DrawPreview()
     {
-        if (preview == null || scrubber == null) return;
-        preview.Clear();
-        float width = preview.contentRect.width, height = preview.contentRect.height;
-        int active = 0;
+        if (trajectoryCanvas == null || scrubber == null) return;
+        var clip = SelectedClip(); var wave = EditingWave;
+        var candidateNames = new List<string>();
+        if (clip != null && clip.randomize)
+            for (int i = 0; i < clip.candidates.Count; i++) candidateNames.Add((i + 1) + ". " + (clip.candidates[i]?.wave ? clip.candidates[i].wave.name : "缺失波次"));
+        trajectoryCandidates.style.display = candidateNames.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        trajectoryCandidates.choices = candidateNames;
+        if (candidateNames.Count > 0) trajectoryCandidates.SetValueWithoutNotify(candidateNames[Mathf.Clamp(trajectoryCandidateIndex, 0, candidateNames.Count - 1)]);
+        var groupNames = new List<string>();
+        if (wave)
+            for (int i = 0; i < wave.groups.Count; i++) groupNames.Add((i + 1) + ". " + (wave.groups[i]?.enemy ? wave.groups[i].enemy.name : "缺失原型"));
+        trajectoryGroups.choices = groupNames; trajectoryGroups.SetEnabled(groupNames.Count > 0);
+        trajectoryGroupIndex = Mathf.Clamp(trajectoryGroupIndex, 0, Mathf.Max(0, groupNames.Count - 1));
+        trajectoryGroups.SetValueWithoutNotify(groupNames.Count > 0 ? groupNames[trajectoryGroupIndex] : "请选择片段");
+        var group = EditingGroup;
+        var selected = new List<AuthoredEncounterSpawn>();
+        float occurrence = float.PositiveInfinity;
         foreach (var spawn in previewSpawns)
+            if (spawn.AuthoringClip == clip && spawn.AuthoringGroup == group && spawn.FormationIndex == 0) { occurrence = spawn.SpawnAt; break; }
+        foreach (var spawn in previewSpawns)
+            if (spawn.AuthoringClip == clip && spawn.AuthoringGroup == group && Mathf.Abs(spawn.SpawnAt - spawn.FormationIndex * group.spawnInterval - occurrence) < 0.001f) selected.Add(spawn);
+        bool illustrative = selected.Count == 0;
+        if (illustrative && wave && group != null && new List<string>(wave.Validate()).Count == 0)
+            for (int i = 0; i < group.count; i++) selected.Add(new AuthoredEncounterSpawn(group, i, clip.startTime, clip.label, timeline.DifficultyForCycle(previewCycle), unchecked(timeline.seed + i * 7919), clip));
+        trajectoryCanvas.Time = scrubber.value;
+        trajectoryCanvas.Spawns = selected.ToArray(); trajectoryCanvas.BackgroundSpawns = previewSpawns;
+        trajectoryCanvas.SetTarget(wave, group);
+        trajectoryTiming.text = !trajectoryCanvas.ShowTimeMarkers ? "等时点已隐藏。" :
+            "等时点每 " + trajectoryCanvas.EffectiveTimeMarkerInterval.ToString("0.###") + " 秒 · 密集处慢／稀疏处快／停顿重叠 · 悬停查看时间与阶段" +
+            (trajectoryCanvas.EffectiveTimeMarkerInterval > trajectoryCanvas.TimeMarkerInterval + 0.0001f ? "（已自动加大间隔以限制点数）" : "");
+        trajectorySelection.text = !wave ? "选中片段后编辑轨迹；随机片段可选择候选波次。" :
+            "片段：" + clip.label + " ／ 波次：" + wave.name + " ／ 组 " + (trajectoryGroupIndex + 1) + " ／ 策略：" + (group?.Movement ? group.Movement.name : "缺失") + "（共享资产）" +
+            (illustrative ? " · 示意轨迹（本轮未抽中或关卡其它配置无效）" : clip.randomize ? " · 完整轨迹显示首次抽中的实例。" : "");
+        previewCaption.text = "轨迹编辑与计划预览 · 第 " + (previewCycle + 1) + " 轮 · " + scrubber.value.ToString("0.0") + "s（不模拟击杀／预算排队）";
+    }
+
+    void CloneSelectedTrajectory()
+    {
+        var wave = EditingWave; var group = EditingGroup; var clip = SelectedClip();
+        if (!wave || group == null || !group.Movement || trajectoryCanvas.IsDragging) return;
+        string path = EditorUtility.SaveFilePanelInProject("复制波次与策略", wave.name + "_独立", "asset", "保存当前片段专用波次；移动与速度策略一起复制。");
+        if (string.IsNullOrEmpty(path)) return;
+        CloneTrajectoryAssets(clip, trajectoryCandidateIndex, trajectoryGroupIndex, path);
+        RefreshPlan(); ShowDetails();
+    }
+
+    void CloneTrajectoryAssets(EncounterTimelineClip clip, int candidate, int groupIndex, string path)
+    {
+        path = AssetDatabase.GenerateUniqueAssetPath(path);
+        var source = clip.randomize ? clip.candidates[candidate].wave : clip.wave;
+        var copy = Instantiate(source); copy.name = System.IO.Path.GetFileNameWithoutExtension(path);
+        var group = copy.groups[groupIndex];
+        string folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+        var movement = Instantiate(group.Movement); movement.name = copy.name + "_移动";
+        AssetDatabase.CreateAsset(movement, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + movement.name + ".asset"));
+        group.movementOverride = movement;
+        if (group.speedOverride)
         {
-            float age = scrubber.value - spawn.SpawnAt;
-            if (age < 0f || age >= spawn.Lifetime) continue;
-            var p = spawn.PositionAtAge(age);
-            if (p.x < 0f || p.x > 1f || p.y < 0f || p.y > 1f) continue;
-            active++;
-            var dot = new Label("◀"); dot.AddToClassList("enemyDot"); dot.tooltip = spawn.Label + " / " + spawn.Prefab.name;
-            dot.style.left = p.x * width - 7f; dot.style.top = (1f - p.y) * height - 8f; preview.Add(dot);
+            var speed = Instantiate(group.speedOverride); speed.name = copy.name + "_速度";
+            AssetDatabase.CreateAsset(speed, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + speed.name + ".asset")); group.speedOverride = speed;
         }
-        previewCaption.text = "计划轨迹预览 · " + scrubber.value.ToString("0.0") + "s · 屏内 " + active + " 架（不模拟击杀／预算排队）";
+        AssetDatabase.CreateAsset(copy, path);
+        Undo.RecordObject(timeline, "使用独立波次与策略");
+        if (clip.randomize) clip.candidates[candidate].wave = copy; else clip.wave = copy;
+        EditorUtility.SetDirty(timeline);
+        AssetDatabase.SaveAssetIfDirty(copy);
     }
 
     void Tick()
@@ -277,7 +571,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
         previousTick = now;
     }
 
-    void OnProjectChange() { if (lanes != null) RefreshPlan(); }
+    void OnProjectChange() { if (lanes != null) { if (!timeline) Rebuild(); else RefreshPlan(); } }
     EncounterTimelineClip SelectedClip() => Section != null && clipIndex >= 0 && clipIndex < Section.clips.Count ? Section.clips[clipIndex] : null;
     static EncounterDefinition DraggedWave() => DragAndDrop.objectReferences.Length == 1 ? DragAndDrop.objectReferences[0] as EncounterDefinition : null;
     void MoveSection(int direction)
@@ -300,6 +594,88 @@ public sealed class EncounterTimelineWindow : EditorWindow
         string path = EditorUtility.SaveFilePanelInProject(name, name, "asset", "选择资产保存位置");
         if (string.IsNullOrEmpty(path)) return null;
         var asset = CreateInstance<T>(); AssetDatabase.CreateAsset(asset, path); return asset;
+    }
+
+    sealed class RatioSplitView : VisualElement
+    {
+        public VisualElement First { get; } = new VisualElement();
+        public VisualElement Second { get; } = new VisualElement();
+        public float Ratio { get; private set; }
+        readonly bool vertical;
+        readonly float minFirst, minSecond;
+        readonly Action<float> changed;
+        const float DividerSize = 6f;
+
+        public RatioSplitView(bool vertical, float ratio, float minFirst, float minSecond, Action<float> changed)
+        {
+            this.vertical = vertical; this.minFirst = minFirst; this.minSecond = minSecond; this.changed = changed;
+            Ratio = Mathf.Clamp(ratio, 0.05f, 0.95f);
+            AddToClassList("ratio-split"); AddToClassList(vertical ? "split-vertical" : "split-horizontal");
+            First.AddToClassList("split-first"); Second.AddToClassList("split-second");
+            var divider = new VisualElement { name = "splitDivider", tooltip = "拖动调整分区比例" };
+            divider.AddToClassList("split-divider");
+            divider.AddManipulator(new DividerDrag(this));
+            Add(First); Add(divider); Add(Second);
+            RegisterCallback<GeometryChangedEvent>(_ => ApplyRatio());
+        }
+
+        public void SetRatio(float ratio, bool notify = false)
+        {
+            Ratio = Mathf.Clamp(ratio, 0.05f, 0.95f); ApplyRatio();
+            if (notify) changed?.Invoke(Ratio);
+        }
+
+        float Available => Mathf.Max(0f, (vertical ? contentRect.height : contentRect.width) - DividerSize);
+        float Dimension => vertical ? First.layout.height : First.layout.width;
+        void ApplyRatio()
+        {
+            float available = Available;
+            if (available <= 0f) return;
+            float lower = Mathf.Min(minFirst, available * 0.45f);
+            float upper = Mathf.Max(lower, available - Mathf.Min(minSecond, available * (vertical ? 0.75f : 0.45f)));
+            First.style.flexBasis = Mathf.Clamp(available * Ratio, lower, upper);
+        }
+
+        sealed class DividerDrag : PointerManipulator
+        {
+            readonly RatioSplitView split;
+            float start, dimension;
+            bool dragging;
+            public DividerDrag(RatioSplitView split) { this.split = split; }
+            protected override void RegisterCallbacksOnTarget()
+            {
+                target.RegisterCallback<PointerDownEvent>(Down); target.RegisterCallback<PointerMoveEvent>(Move);
+                target.RegisterCallback<PointerUpEvent>(Up); target.RegisterCallback<PointerCaptureOutEvent>(Lost);
+            }
+            protected override void UnregisterCallbacksFromTarget()
+            {
+                target.UnregisterCallback<PointerDownEvent>(Down); target.UnregisterCallback<PointerMoveEvent>(Move);
+                target.UnregisterCallback<PointerUpEvent>(Up); target.UnregisterCallback<PointerCaptureOutEvent>(Lost);
+            }
+            void Down(PointerDownEvent e)
+            {
+                if (e.button != 0 || split.Available <= 0f) return;
+                start = split.vertical ? e.position.y : e.position.x;
+                dimension = split.Dimension; dragging = true;
+                target.CapturePointer(e.pointerId); e.StopPropagation();
+            }
+            void Move(PointerMoveEvent e)
+            {
+                if (!dragging || split.Available <= 0f) return;
+                float delta = (split.vertical ? e.position.y : e.position.x) - start;
+                split.SetRatio((dimension + delta) / split.Available); e.StopPropagation();
+            }
+            void Up(PointerUpEvent e)
+            {
+                if (!dragging || e.button != 0) return;
+                dragging = false; split.changed?.Invoke(split.Ratio); target.ReleasePointer(e.pointerId); e.StopPropagation();
+            }
+            void Lost(PointerCaptureOutEvent e)
+            {
+                if (dragging) split.changed?.Invoke(split.Ratio);
+                dragging = false;
+            }
+        }
     }
 
     sealed class ClipDragManipulator : PointerManipulator

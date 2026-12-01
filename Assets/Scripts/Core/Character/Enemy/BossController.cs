@@ -6,6 +6,13 @@ using UnityEngine;
 
 public class BossController : EnemyController
 {
+    [Header("Boss 移动与射击")]
+    [SerializeField] protected float moveSpeed = 1.5f;
+    [SerializeField] protected float moveRotationAngle = 25f;
+    [SerializeField] protected float minFireInterval = 0.2f;
+    [SerializeField] protected float maxFireInterval = 2f;
+    private WaitForFixedUpdate _waitForFixedUpdate;
+
     [SerializeField] float fireDuration = 1.5f;
     [Header("--------检测--------")]
     [SerializeField] LayerMask playerLayer;
@@ -34,6 +41,7 @@ public class BossController : EnemyController
     protected override void Awake()
     {
         base.Awake();
+        _waitForFixedUpdate = new WaitForFixedUpdate();
         _playerTransform = FindObjectOfType<Player>().transform;
         _magazine = new List<GameObject>(projectiles.Length);
         _waitForContinuouslyFire = new WaitForSeconds(minFireInterval);
@@ -51,6 +59,8 @@ public class BossController : EnemyController
         isBeamDuration = false;
         StartCoroutine(BeamCooldownCoroutine()); // BOSS激活时大招就开始冷却
         base.OnEnable();
+        StartCoroutine(MoveCoroutine());
+        StartCoroutine(FireCoroutine());
         
     }
 
@@ -87,7 +97,7 @@ public class BossController : EnemyController
         }
     }
 
-    protected override IEnumerator RandomMoveCoroutine()
+    private IEnumerator MoveCoroutine()
     {
         transform.position = Viewport.Instance.RandomEnemySpawnPosition(paddingX, paddingY);
         var targetPosition = Viewport.Instance.RandomRightHalfPosition(paddingX, paddingY);
@@ -121,7 +131,7 @@ public class BossController : EnemyController
         }
     }
 
-    protected override IEnumerator RandomFireCoroutine()
+    private IEnumerator FireCoroutine()
     {
         while (isActiveAndEnabled)
         {
@@ -147,7 +157,10 @@ public class BossController : EnemyController
             }
             foreach (var projectile in _magazine)
             {
-                PoolManger.Release(projectile, muzzle.position);
+                PoolManger.Release(projectile, muzzle.position, projectile.transform.rotation, instance =>
+                {
+                    if (instance.TryGetComponent<Projectile>(out var shot)) shot.ConfigureEncounterDamage(1f);
+                });
             }
             AudioManager.Instance.PlayRanSfx(lunchSFX);
             timer += minFireInterval;

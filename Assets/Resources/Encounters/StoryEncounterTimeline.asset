@@ -10,42 +10,52 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 063e53beb7682054aa1cea64d3cc843a, type: 3}
-  m_Name: DefaultEncounterTimeline
+  m_Name: StoryEncounterTimeline
   m_EditorClassIdentifier: 
   seed: 3103
+  endless:
+    enabled: 0
+    loopStartSection: 0
+    difficultyCapCycle: 10
+    healthPerCycle: 0.2
+    damagePerCycle: 0.1
+    movementPerCycle: 0.05
+    fireRatePerCycle: 0.05
   maxActiveEnemies: 6
   maxActiveProjectiles: 18
   maxVolleyProjectiles: 3
   minVolleyGap: 0.8
   sections:
-  - label: "\u5355\u5217\u7A7F\u573A"
-    hint: "\u540C\u4E00\u822A\u7EBF\u8FDE\u7EED\u5165\u573A\u3002\u8C03\u6574 count
-      \u548C spawnInterval \u4FEE\u6539\u5BC6\u5EA6\u3002"
+  - label: "\u9A7B\u7559"
+    hint: "\u9A7B\u7559\u5411\u4E0A\u79BB\u573A"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
-    - label: "\u5355\u5217\u7A7F\u573A"
+    - label: "\u906D\u9047\u7247\u6BB5"
       startTime: 0
       randomize: 0
       windowEnd: 10
       occurrences: 1
-      wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
+      wave: {fileID: 11400000, guid: c258efeb7d3024f9fab7f1a10e3ef4f3, type: 2}
       candidates: []
-  - label: "\u56DB\u673A\u7EB5\u5217"
+  - label: "\u53D8\u901F\u7F16\u961F"
     hint: "\u540C\u65F6\u5165\u573A\uFF0C\u7EB5\u5411\u95F4\u8DDD\u4FDD\u6301\u4E0D\u53D8\u3002"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
-    - label: "\u56DB\u673A\u7EB5\u5217"
+    - label: "\u53D8\u901F\u7F16\u961F"
       startTime: 0
       randomize: 0
       windowEnd: 10
       occurrences: 1
-      wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
+      wave: {fileID: 11400000, guid: a4d7ce0be9f554332a1c48ead201e8f8, type: 2}
       candidates: []
   - label: "\u4E0A\u4E0B\u53CC\u5217"
     hint: "\u4E0A\u4E0B\u822A\u7EBF\u540C\u65F6\u5165\u573A\uFF0C\u53EF\u5728\u4E24\u4E2A\u7EC4\u4E2D\u5206\u522B\u8986\u76D6\u653B\u51FB\u7B56\u7565\u3002"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
     - label: "\u4E0A\u4E0B\u53CC\u5217"
@@ -58,6 +68,7 @@ MonoBehaviour:
   - label: "\u5FEB\u6162\u673A\u7A7F\u573A"
     hint: "\u6162\u673A\u4E0E\u7A0D\u540E\u5165\u573A\u7684\u5FEB\u901F\u7EB5\u5217\u91CD\u53E0\u3002"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
     - label: "\u5FEB\u6162\u673A\u7A7F\u573A"
@@ -70,6 +81,7 @@ MonoBehaviour:
   - label: "\u56FA\u5B9A\u4E0E\u968F\u673A\u7EC4\u5408"
     hint: "\u9996\u4E2A\u7F16\u961F\u56FA\u5B9A\uFF0C\u540E\u7EED\u5728\u7A97\u53E3\u5185\u968F\u673A\u62BD\u53D6\u3002"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
     - label: "\u5355\u5217\u7A7F\u573A"
@@ -80,9 +92,9 @@ MonoBehaviour:
       wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
       candidates: []
     - label: "\u968F\u673A\u589E\u63F4"
-      startTime: 10
+      startTime: 0.8
       randomize: 1
-      windowEnd: 17
+      windowEnd: 7.8
       occurrences: 2
       wave: {fileID: 0}
       candidates:
@@ -95,6 +107,7 @@ MonoBehaviour:
   - label: "\u7EFC\u5408\u906D\u9047"
     hint: "\u591A\u4E2A\u53EF\u590D\u7528\u7247\u6BB5\u62FC\u63A5\uFF0C\u53EF\u62D6\u52A8\u8C03\u6574\u91CD\u53E0\u3002"
     boss: 0
+    bossHealthMultiplier: 1.7
     offerUpgrade: 1
     clips:
     - label: "\u5355\u5217\u7A7F\u573A"
@@ -105,21 +118,21 @@ MonoBehaviour:
       wave: {fileID: 11400000, guid: ea4df61002ebb6e4889ea51dd53e9ada, type: 2}
       candidates: []
     - label: "\u4E0A\u4E0B\u53CC\u5217"
-      startTime: 11
+      startTime: 4.1000004
       randomize: 0
       windowEnd: 10
       occurrences: 1
       wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
       candidates: []
     - label: "\u56DB\u673A\u7EB5\u5217"
-      startTime: 22
+      startTime: 8.700001
       randomize: 0
       windowEnd: 10
       occurrences: 1
       wave: {fileID: 11400000, guid: c47e6c511ef59b841beb4c2b71df7a1e, type: 2}
       candidates: []
     - label: "\u5FEB\u6162\u673A\u7A7F\u573A"
-      startTime: 33
+      startTime: 15.9
       randomize: 0
       windowEnd: 10
       occurrences: 1
@@ -128,5 +141,6 @@ MonoBehaviour:
   - label: "\u6700\u7EC8 Boss"
     hint: "\u4F7F\u7528\u73B0\u6709 Boss \u7684\u5F39\u5E55\u4E0E\u6FC0\u5149\u884C\u4E3A\u3002"
     boss: 1
+    bossHealthMultiplier: 1.7
     offerUpgrade: 0
     clips: []

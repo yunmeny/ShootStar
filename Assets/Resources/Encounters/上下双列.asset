@@ -15,10 +15,10 @@ MonoBehaviour:
   description: "\u4E0A\u4E0B\u822A\u7EBF\u540C\u65F6\u5165\u573A\uFF0C\u53EF\u5728\u4E24\u4E2A\u7EC4\u4E2D\u5206\u522B\u8986\u76D6\u653B\u51FB\u7B56\u7565\u3002"
   groups:
   - enemy: {fileID: 11400000, guid: b794c87e4e6a4ba4085d8c4ba3cca158, type: 2}
-    count: 2
+    count: 4
     startTime: 0
-    spawnInterval: 0.8
-    lifetime: 8.536585
+    spawnInterval: 0.6
+    lifetime: 3
     offset: {x: 0, y: 0.18}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 0}
@@ -29,10 +29,10 @@ MonoBehaviour:
     firstShotDelay: 1.8
     fireInterval: 5.4
   - enemy: {fileID: 11400000, guid: 8295a429048cfcd4daee91d0ab42dc45, type: 2}
-    count: 2
+    count: 4
     startTime: 0
-    spawnInterval: 0.8
-    lifetime: 8.536585
+    spawnInterval: 0.6
+    lifetime: 3
     offset: {x: 0, y: -0.52}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 0}

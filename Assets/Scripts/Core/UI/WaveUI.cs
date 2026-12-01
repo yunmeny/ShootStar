@@ -1,6 +1,4 @@
-    using System;
 using Core.SystemModules;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,11 +13,8 @@ public class WaveUI : MonoBehaviour
 
     void OnEnable()
     {
-        int wave = EenemyManager.Instance.WaveNumber;
-        waveText.text = GameManager.Instance.IsEncounterTest ?
-            (BuildTestChapter.IsBoss(wave) ? "- ENCOUNTERS / FINAL BOSS -" : "- ENCOUNTERS " + wave + " / 6 -") +
-            "\nSEED " + EenemyManager.Instance.EncounterSeed : GameManager.Instance.IsBuildTest ?
-            (BuildTestChapter.IsBoss(wave) ? "- BUILD TEST / FINAL BOSS -" : "- BUILD TEST " + wave + " / 6 -") :
-            "- WAVE " + wave + " -";
+        var director = EenemyManager.Instance;
+        string mode = director.IsEndless ? "ENDLESS" : "STORY";
+        waveText.text = "- " + mode + " / " + director.ProgressLabel + (director.IsBossSection ? " / BOSS" : "") + " -\nSEED " + director.EncounterSeed;
     }
 }

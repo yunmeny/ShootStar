@@ -5,7 +5,6 @@ namespace Core.SystemModules
 {
     public enum RunUpgradeId { Weapons, RapidFire, Hull, Dodge, Thrusters, Capacitor, Repair, Missiles, Energy, Pierce, Split,
         BlastRadius, ClusterWarhead, Reclaimer, Slipstream, KineticBattery, OverdriveRelay }
-    public enum BuildFocus { None, MainGun, Missiles, Maneuver }
 
     public sealed class RunUpgradeDefinition
     {
@@ -85,10 +84,7 @@ namespace Core.SystemModules
             (!definition.Prerequisite.HasValue || Rank(definition.Prerequisite.Value) > 0) &&
             (definition.IsService || Rank(definition.Id) < definition.MaxRank);
 
-        public RunUpgradeDefinition[] RollChoices(Random random, bool focusMainGun = false)
-            => RollChoices(random, focusMainGun ? BuildFocus.MainGun : BuildFocus.None);
-
-        public RunUpgradeDefinition[] RollChoices(Random random, BuildFocus focus)
+        public RunUpgradeDefinition[] RollChoices(Random random)
         {
             var pool = new List<RunUpgradeDefinition>();
             foreach (var definition in Catalog)
@@ -105,28 +101,7 @@ namespace Core.SystemModules
                 pool[i] = pool[j];
                 pool[j] = swap;
             }
-            var choices = pool.GetRange(0, 3).ToArray();
-            // The test chapter offers the next missing link every wave until the player takes it.
-            // Other modes retain the ordinary random pool and the same prerequisites.
-            RunUpgradeId? desired = NextFocusedUpgrade(focus);
-            if (desired.HasValue)
-            {
-                var definition = pool.Find(item => item.Id == desired.Value);
-                if (definition != null && Array.FindIndex(choices, item => item.Id == desired.Value) < 0)
-                    choices[0] = definition;
-            }
-            return choices;
-        }
-
-        public RunUpgradeId? NextFocusedUpgrade(BuildFocus focus)
-        {
-            switch (focus)
-            {
-                case BuildFocus.MainGun: return !HasPierce ? RunUpgradeId.Pierce : !HasSplit ? RunUpgradeId.Split : (RunUpgradeId?)null;
-                case BuildFocus.Missiles: return !HasWideWarhead ? RunUpgradeId.BlastRadius : !HasChainDetonation ? RunUpgradeId.ClusterWarhead : !HasReclaimer ? RunUpgradeId.Reclaimer : (RunUpgradeId?)null;
-                case BuildFocus.Maneuver: return !HasSlipstream ? RunUpgradeId.Slipstream : !HasKineticBattery ? RunUpgradeId.KineticBattery : !HasOverdriveRelay ? RunUpgradeId.OverdriveRelay : (RunUpgradeId?)null;
-                default: return null;
-            }
+            return pool.GetRange(0, 3).ToArray();
         }
 
         public bool TryApply(RunUpgradeId id)
