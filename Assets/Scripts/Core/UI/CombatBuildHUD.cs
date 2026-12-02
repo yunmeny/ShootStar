@@ -54,7 +54,7 @@ namespace Core.UI
                 text = "遭遇编排 " + director.ProgressLabel + "  |  SEED " + director.EncounterSeed +
                     "  |  撤离 " + director.EncounterEscaped + "  |  " + director.EncounterStatus + "\n" + director.EncounterHint + "\n" + text;
             }
-            status.text = text;
+            status.text = "Lv." + upgrades.Experience.Level + "  |  零件 " + upgrades.Experience.Parts + "/" + upgrades.Experience.RequiredParts + "  |  击败敌人回收零件，升级获得改装\n" + text;
         }
     }
 }

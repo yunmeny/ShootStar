@@ -8,6 +8,8 @@ namespace Core.SystemModules
     public class RunUpgradeController : Singleton<RunUpgradeController>
     {
         public RunUpgradeState Run { get; } = new RunUpgradeState();
+        public RunExperienceState Experience { get; } = new RunExperienceState();
+        public bool HasPendingUpgrades => IsChoosing || Experience.CanLevelUp;
         public CombatBuildState Combat { get; } = new CombatBuildState();
         public string CombatMessage { get; private set; }
         private float messageTime;
@@ -33,6 +35,7 @@ namespace Core.SystemModules
         private void Update()
         {
             if (GameManager.GameState != GameState.Play) return;
+            if (!IsChoosing && Experience.CanLevelUp) StartCoroutine(ChooseOnLevelUp());
             Combat.Tick(Time.deltaTime);
             messageTime -= Time.deltaTime;
             if (messageTime <= 0f) CombatMessage = null;
@@ -44,7 +47,14 @@ namespace Core.SystemModules
             messageTime = 2.5f;
         }
 
-        public IEnumerator ChooseAfterWave(int clearedWave)
+        public void AwardParts(int amount)
+        {
+            if (GameManager.GameState != GameState.Play && GameManager.GameState != GameState.UpgradeSelection) return;
+            Experience.Add(amount);
+            ReportCombatEvent("回收零件 +" + amount);
+        }
+
+        private IEnumerator ChooseOnLevelUp()
         {
             if (GameManager.GameState != GameState.Play || IsChoosing) yield break;
             player = FindFirstObjectByType<Player>();
@@ -55,11 +65,12 @@ namespace Core.SystemModules
                 screen.Initialize(this);
             }
 
+            if (!Experience.TryLevelUp()) yield break;
             Choices = Run.RollChoices(random);
             IsChoosing = true;
             TimeController.Instance.BeginUpgradeSelection();
             player.BeginUpgradeSelection();
-            screen.Show(clearedWave, Choices, Run);
+            screen.Show(Experience.Level, Choices, Run);
             yield return new WaitUntil(() => !IsChoosing);
         }
 

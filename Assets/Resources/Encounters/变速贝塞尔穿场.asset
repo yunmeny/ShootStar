@@ -19,7 +19,7 @@ MonoBehaviour:
     startTime: 0
     spawnInterval: 0.8
     lifetime: 3
-    offset: {x: 0, y: 0}
+    offset: {x: 0.16875005, y: 0.29375}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 11400000, guid: a6139a4c045824e89805b68613dde92b, type: 2}
     attackOverride: {fileID: 0}
@@ -34,7 +34,7 @@ MonoBehaviour:
     startTime: 0
     spawnInterval: 0.8
     lifetime: 3
-    offset: {x: 0, y: 0}
+    offset: {x: 0.100000024, y: 0}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 11400000, guid: a6139a4c045824e89805b68613dde92b, type: 2}
     attackOverride: {fileID: 0}

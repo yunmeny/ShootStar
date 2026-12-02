@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d990918bbbd08384cadbb07296c1f5d7, type: 3}
+  m_Name: "\u4E0A\u4E0B\u53CC\u5217_\u72EC\u7ACB"
+  m_EditorClassIdentifier: 
+  description: "\u4E0A\u4E0B\u822A\u7EBF\u540C\u65F6\u5165\u573A\uFF0C\u53EF\u5728\u4E24\u4E2A\u7EC4\u4E2D\u5206\u522B\u8986\u76D6\u653B\u51FB\u7B56\u7565\u3002"
+  groups:
+  - enemy: {fileID: 11400000, guid: b794c87e4e6a4ba4085d8c4ba3cca158, type: 2}
+    count: 4
+    startTime: 0
+    spawnInterval: 0.6
+    lifetime: 3
+    offset: {x: 0, y: 0}
+    formationSpacing: {x: 0, y: 0}
+    movementOverride: {fileID: 11400000, guid: 9e35af7a500ee0b45be66071ca10937a, type: 2}
+    attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
+    healthMultiplier: 1
+    damageMultiplier: 1
+    canFire: 1
+    firstShotDelay: 1.8
+    fireInterval: 5.4
+  - enemy: {fileID: 11400000, guid: 8295a429048cfcd4daee91d0ab42dc45, type: 2}
+    count: 4
+    startTime: 0
+    spawnInterval: 0.6
+    lifetime: 3
+    offset: {x: 0, y: -0.35}
+    formationSpacing: {x: 0, y: 0}
+    movementOverride: {fileID: 11400000, guid: 9e35af7a500ee0b45be66071ca10937a, type: 2}
+    attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
+    healthMultiplier: 1
+    damageMultiplier: 1
+    canFire: 1
+    firstShotDelay: 1.8
+    fireInterval: 5.4

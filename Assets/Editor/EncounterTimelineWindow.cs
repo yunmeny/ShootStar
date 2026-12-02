@@ -16,6 +16,9 @@ public sealed class EncounterTimelineWindow : EditorWindow
     Label validation, previewCaption, trajectorySelection, trajectoryTiming;
     EncounterTrajectoryCanvas trajectoryCanvas;
     DropdownField trajectoryGroups;
+    Button isolateTrajectory;
+    Toggle editSharedMovement;
+    EncounterMovement authorizedSharedMovement;
     int trajectoryGroupIndex, trajectoryCandidateIndex;
     DropdownField trajectoryCandidates;
     EncounterDefinition EditingWave
@@ -89,7 +92,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
         shortcutHelp.AddToClassList("hidden");
         toolbar.Add(new ToolbarButton(() => shortcutHelp.EnableInClassList("hidden", !shortcutHelp.ClassListContains("hidden"))) { text = "快捷键" });
         rootVisualElement.Add(toolbar);
-        rootVisualElement.Add(new Label("波次是可复用积木；段落之间清场／改装。段落内片段可重叠，随机区间按种子复现。") { name = "intro" });
+        rootVisualElement.Add(new Label("波次是可复用积木；段落之间清场，击杀升级改装。段落内片段可重叠，随机区间按种子复现。") { name = "intro" });
         sectionsSplit = new RatioSplitView(false, EditorPrefs.GetFloat(LayoutKey + ".Sections", 0.18f), 150f, 620f,
             value => EditorPrefs.SetFloat(LayoutKey + ".Sections", value)) { name = "sectionsSplit" };
         sectionsSplit.AddToClassList("body"); rootVisualElement.Add(sectionsSplit);
@@ -135,15 +138,24 @@ public sealed class EncounterTimelineWindow : EditorWindow
         previewCaption = new Label("计划轨迹预览（不模拟击杀或预算排队）"); previewCaption.AddToClassList("preview-caption"); previewPane.Add(previewCaption);
         var editControls = new VisualElement(); editControls.AddToClassList("trajectory-controls");
         trajectoryCandidates = new DropdownField("候选波次");
-        trajectoryCandidates.RegisterValueChangedCallback(_ => { trajectoryCandidateIndex = trajectoryCandidates.index; trajectoryGroupIndex = 0; ShowDetails(); });
+        trajectoryCandidates.RegisterValueChangedCallback(_ => { trajectoryCandidateIndex = trajectoryCandidates.index; trajectoryGroupIndex = 0; ShowDetails(); DrawPreview(); });
         editControls.Add(trajectoryCandidates);
         trajectoryGroups = new DropdownField("敌人组");
-        trajectoryGroups.RegisterValueChangedCallback(_ => { trajectoryGroupIndex = trajectoryGroups.index; ShowDetails(); });
+        trajectoryGroups.RegisterValueChangedCallback(_ => { trajectoryGroupIndex = trajectoryGroups.index; ShowDetails(); DrawPreview(); });
         editControls.Add(trajectoryGroups);
         var formation = new Toggle("编队编辑"); formation.RegisterValueChangedCallback(e => { trajectoryCanvas.EditFormation = e.newValue; DrawPreview(); }); editControls.Add(formation);
         var snap = new Toggle("吸附 0.05") { value = true }; snap.RegisterValueChangedCallback(e => trajectoryCanvas.Snap = e.newValue); editControls.Add(snap);
         editControls.Add(new Button(() => trajectoryCanvas.ResetView()) { text = "重置视图" });
-        editControls.Add(new Button(CloneSelectedTrajectory) { text = "复制为当前片段专用" });
+        isolateTrajectory = new Button(CloneSelectedTrajectory) { text = "一键独立轨迹", tooltip = "复制一个当前片段或随机候选专用的波次，并为所选组复制移动和速度。" };
+        editControls.Add(isolateTrajectory);
+        editSharedMovement = new Toggle("编辑共享移动");
+        editSharedMovement.RegisterValueChangedCallback(e =>
+        {
+            authorizedSharedMovement = e.newValue ? EditingGroup?.Movement : null;
+            ShowDetails();
+            DrawPreview();
+        });
+        editControls.Add(editSharedMovement);
         previewPane.Add(editControls);
         var timingControls = new VisualElement(); timingControls.AddToClassList("trajectory-controls");
         var timeMarkers = new Toggle("等时点") { value = true, name = "showTimeMarkers" };
@@ -424,7 +436,7 @@ public sealed class EncounterTimelineWindow : EditorWindow
         else
         {
             details.Add(new Label("段落设置") { name = "detailTitle" });
-            foreach (var property in new[] { "label", "hint", "boss", "offerUpgrade" }) AddProperty(details, section.FindPropertyRelative(property));
+            foreach (var property in new[] { "label", "hint", "boss" }) AddProperty(details, section.FindPropertyRelative(property));
             if (Section.boss) AddProperty(details, section.FindPropertyRelative("bossHealthMultiplier"), "Boss 生命倍率");
         }
         details.Bind(detailsObject);
@@ -433,23 +445,35 @@ public sealed class EncounterTimelineWindow : EditorWindow
             details.Add(new Button(() => Selection.activeObject = wave) { text = "在 Inspector 中打开波次" });
             details.Add(new Label("波次内容（共享资产，修改会影响所有引用）"));
             details.Add(new InspectorElement(wave));
-            var strategies = new HashSet<EncounterMovement>();
-            var speeds = new HashSet<EncounterSpeedProfile>();
-            foreach (var group in wave.groups)
+            var group = EditingGroup;
+            if (group?.Movement)
             {
-                if (group == null) continue;
-                if (group.Movement && strategies.Add(group.Movement))
-                {
-                    details.Add(new Label("移动策略（共享资产）：" + group.Movement.name));
-                    details.Add(new InspectorElement(group.Movement));
-                }
-                if (group.speedOverride && speeds.Add(group.speedOverride))
-                {
-                    details.Add(new Label("速度曲线（共享资产）：" + group.speedOverride.name));
-                    details.Add(new InspectorElement(group.speedOverride));
-                }
+                var movement = AddStrategyInspector("所选组移动", group.Movement);
+                movement.SetEnabled(IsLocalMovement(wave, group) || authorizedSharedMovement == group.Movement);
+            }
+            if (group?.speedOverride)
+            {
+                bool localSpeed = AssetDatabase.GetAssetPath(group.speedOverride) == AssetDatabase.GetAssetPath(wave);
+                AddStrategyInspector(localSpeed ? "所选组速度曲线" : "所选组速度曲线（共享）", group.speedOverride);
             }
         }
+    }
+
+    InspectorElement AddStrategyInspector(string label, UnityEngine.Object strategy)
+    {
+        details.Add(new Label(label + "：" + strategy.name));
+        var inspector = new InspectorElement(strategy);
+        details.Add(inspector);
+        return inspector;
+    }
+
+    static bool IsLocalMovement(EncounterDefinition wave, EncounterEnemyGroup group)
+    {
+        if (group == null || !group.movementOverride || !AssetDatabase.IsSubAsset(group.movementOverride) ||
+            AssetDatabase.GetAssetPath(group.movementOverride) != AssetDatabase.GetAssetPath(wave))
+            return false;
+
+        return !wave.groups.Exists(other => other != null && other != group && other.Movement == group.Movement);
     }
 
     void ShowTimelineSettings()
@@ -521,12 +545,19 @@ public sealed class EncounterTimelineWindow : EditorWindow
             for (int i = 0; i < group.count; i++) selected.Add(new AuthoredEncounterSpawn(group, i, clip.startTime, clip.label, timeline.DifficultyForCycle(previewCycle), unchecked(timeline.seed + i * 7919), clip));
         trajectoryCanvas.Time = scrubber.value;
         trajectoryCanvas.Spawns = selected.ToArray(); trajectoryCanvas.BackgroundSpawns = previewSpawns;
-        trajectoryCanvas.SetTarget(wave, group);
+        var movement = group?.Movement;
+        bool local = IsLocalMovement(wave, group);
+        if (authorizedSharedMovement != movement) authorizedSharedMovement = null;
+        isolateTrajectory.SetEnabled(movement);
+        editSharedMovement.SetEnabled(movement && !local);
+        editSharedMovement.SetValueWithoutNotify(movement && !local && authorizedSharedMovement == movement);
+        trajectoryCanvas.SetTarget(wave, group, local || (movement && authorizedSharedMovement == movement));
         trajectoryTiming.text = !trajectoryCanvas.ShowTimeMarkers ? "等时点已隐藏。" :
             "等时点每 " + trajectoryCanvas.EffectiveTimeMarkerInterval.ToString("0.###") + " 秒 · 密集处慢／稀疏处快／停顿重叠 · 悬停查看时间与阶段" +
             (trajectoryCanvas.EffectiveTimeMarkerInterval > trajectoryCanvas.TimeMarkerInterval + 0.0001f ? "（已自动加大间隔以限制点数）" : "");
         trajectorySelection.text = !wave ? "选中片段后编辑轨迹；随机片段可选择候选波次。" :
-            "片段：" + clip.label + " ／ 波次：" + wave.name + " ／ 组 " + (trajectoryGroupIndex + 1) + " ／ 策略：" + (group?.Movement ? group.Movement.name : "缺失") + "（共享资产）" +
+            "片段：" + clip.label + " ／ 波次：" + wave.name + " ／ 组 " + (trajectoryGroupIndex + 1) + " ／ 策略：" + (movement ? movement.name : "缺失") +
+            (local ? "（波次内独立）" : movement && authorizedSharedMovement == movement ? "（编辑共享资源）" : "（共享资源，点「一键独立轨迹」后编辑）") +
             (illustrative ? " · 示意轨迹（本轮未抽中或关卡其它配置无效）" : clip.randomize ? " · 完整轨迹显示首次抽中的实例。" : "");
         previewCaption.text = "轨迹编辑与计划预览 · 第 " + (previewCycle + 1) + " 轮 · " + scrubber.value.ToString("0.0") + "s（不模拟击杀／预算排队）";
     }
@@ -535,9 +566,13 @@ public sealed class EncounterTimelineWindow : EditorWindow
     {
         var wave = EditingWave; var group = EditingGroup; var clip = SelectedClip();
         if (!wave || group == null || !group.Movement || trajectoryCanvas.IsDragging) return;
-        string path = EditorUtility.SaveFilePanelInProject("复制波次与策略", wave.name + "_独立", "asset", "保存当前片段专用波次；移动与速度策略一起复制。");
-        if (string.IsNullOrEmpty(path)) return;
-        CloneTrajectoryAssets(clip, trajectoryCandidateIndex, trajectoryGroupIndex, path);
+        string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(wave))?.Replace('\\', '/') ?? "Assets";
+        if (folder != "Assets" && !folder.StartsWith("Assets/", StringComparison.Ordinal))
+            folder = "Assets";
+        int groupIndex = Mathf.Clamp(trajectoryGroupIndex, 0, wave.groups.Count - 1);
+        int candidateIndex = clip.randomize ? Mathf.Clamp(trajectoryCandidateIndex, 0, clip.candidates.Count - 1) : 0;
+        CloneTrajectoryAssets(clip, candidateIndex, groupIndex, folder + "/" + wave.name + "_独立.asset");
+        authorizedSharedMovement = null;
         RefreshPlan(); ShowDetails();
     }
 
@@ -545,22 +580,33 @@ public sealed class EncounterTimelineWindow : EditorWindow
     {
         path = AssetDatabase.GenerateUniqueAssetPath(path);
         var source = clip.randomize ? clip.candidates[candidate].wave : clip.wave;
-        var copy = Instantiate(source); copy.name = System.IO.Path.GetFileNameWithoutExtension(path);
-        var group = copy.groups[groupIndex];
-        string folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
-        var movement = Instantiate(group.Movement); movement.name = copy.name + "_移动";
-        AssetDatabase.CreateAsset(movement, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + movement.name + ".asset"));
-        group.movementOverride = movement;
-        if (group.speedOverride)
-        {
-            var speed = Instantiate(group.speedOverride); speed.name = copy.name + "_速度";
-            AssetDatabase.CreateAsset(speed, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + speed.name + ".asset")); group.speedOverride = speed;
-        }
+        var copy = Instantiate(source);
+        copy.name = System.IO.Path.GetFileNameWithoutExtension(path);
         AssetDatabase.CreateAsset(copy, path);
+        string sourcePath = AssetDatabase.GetAssetPath(source);
+        for (int i = 0; i < copy.groups.Count; i++)
+        {
+            var group = copy.groups[i];
+            if (group == null) continue;
+            if (group.Movement && (i == groupIndex || AssetDatabase.GetAssetPath(group.Movement) == sourcePath))
+                group.movementOverride = CopyStrategy(group.Movement, copy, "组 " + (i + 1) + " 移动");
+            if (group.speedOverride && (i == groupIndex || AssetDatabase.GetAssetPath(group.speedOverride) == sourcePath))
+                group.speedOverride = CopyStrategy(group.speedOverride, copy, "组 " + (i + 1) + " 速度");
+        }
+        EditorUtility.SetDirty(copy);
+        AssetDatabase.SaveAssetIfDirty(copy);
+
         Undo.RecordObject(timeline, "使用独立波次与策略");
         if (clip.randomize) clip.candidates[candidate].wave = copy; else clip.wave = copy;
         EditorUtility.SetDirty(timeline);
-        AssetDatabase.SaveAssetIfDirty(copy);
+    }
+
+    static T CopyStrategy<T>(T strategy, EncounterDefinition wave, string name) where T : ScriptableObject
+    {
+        var copy = Instantiate(strategy);
+        copy.name = name;
+        AssetDatabase.AddObjectToAsset(copy, wave);
+        return copy;
     }
 
     void Tick()
