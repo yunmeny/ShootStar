@@ -76,14 +76,14 @@ namespace Core.UI
             root.SetActive(false);
         }
 
-        public void Show(int wave, RunUpgradeDefinition[] choices, RunUpgradeState run)
+        public void Show(int level, RunUpgradeDefinition[] choices, RunUpgradeState run)
         {
             StopAllCoroutines();
             CanSelect = false;
             controls.text = "请松开射击键和确认键，再选择改装";
             foreach (var button in buttons) button.interactable = false;
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
-            heading.text = "第 " + wave + " 波已清除 / 战地改装";
+            heading.text = "升级至 Lv." + level + " / 战地改装";
             for (int i = 0; i < choices.Length; i++)
             {
                 var choice = choices[i];

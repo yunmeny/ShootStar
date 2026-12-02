@@ -63,6 +63,13 @@ MonoBehaviour:
       randomize: 0
       windowEnd: 10
       occurrences: 1
+      wave: {fileID: 11400000, guid: 397cc14066c086842aba4459bdb38d96, type: 2}
+      candidates: []
+    - label: "\u4E0A\u4E0B\u53CC\u5217"
+      startTime: 2.0000002
+      randomize: 0
+      windowEnd: 10
+      occurrences: 1
       wave: {fileID: 11400000, guid: cec1fa91436b57e4baebd66765c3c803, type: 2}
       candidates: []
   - label: "\u5FEB\u6162\u673A\u7A7F\u573A"

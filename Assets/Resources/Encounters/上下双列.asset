@@ -19,10 +19,11 @@ MonoBehaviour:
     startTime: 0
     spawnInterval: 0.6
     lifetime: 3
-    offset: {x: 0, y: 0.18}
+    offset: {x: 0, y: 0}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 0}
     attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
     healthMultiplier: 1
     damageMultiplier: 1
     canFire: 1
@@ -33,10 +34,11 @@ MonoBehaviour:
     startTime: 0
     spawnInterval: 0.6
     lifetime: 3
-    offset: {x: 0, y: -0.52}
+    offset: {x: 0, y: -0.35}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 0}
     attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
     healthMultiplier: 1
     damageMultiplier: 1
     canFire: 1

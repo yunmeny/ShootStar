@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d990918bbbd08384cadbb07296c1f5d7, type: 3}
+  m_Name: "\u5FEB\u6162\u673A\u7A7F\u573A_\u72EC\u7ACB"
+  m_EditorClassIdentifier: 
+  description: "\u6162\u673A\u4E0E\u7A0D\u540E\u5165\u573A\u7684\u5FEB\u901F\u7EB5\u5217\u91CD\u53E0\u3002"
+  groups:
+  - enemy: {fileID: 11400000, guid: b794c87e4e6a4ba4085d8c4ba3cca158, type: 2}
+    count: 1
+    startTime: 0
+    spawnInterval: 0
+    lifetime: 6
+    offset: {x: 0, y: -0.5}
+    formationSpacing: {x: 0, y: 0}
+    movementOverride: {fileID: 0}
+    attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
+    healthMultiplier: 1
+    damageMultiplier: 1
+    canFire: 1
+    firstShotDelay: 1.8
+    fireInterval: 5.4
+  - enemy: {fileID: 11400000, guid: c87a9f8d07dec66449fbc91d61cd5ff0, type: 2}
+    count: 4
+    startTime: 3
+    spawnInterval: 0
+    lifetime: 3
+    offset: {x: 0, y: 0.22000003}
+    formationSpacing: {x: 0, y: -0.14}
+    movementOverride: {fileID: 5571328728038648406}
+    attackOverride: {fileID: 0}
+    speedOverride: {fileID: 0}
+    healthMultiplier: 1
+    damageMultiplier: 1
+    canFire: 1
+    firstShotDelay: 1.8
+    fireInterval: 5.4
+--- !u!114 &5571328728038648406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2a5b0774e413564287a4988152462b0, type: 3}
+  m_Name: "\u7EC4 2 \u79FB\u52A8"
+  m_EditorClassIdentifier: 
+  start: {x: 1.1, y: 0.5}
+  end: {x: -0.1, y: 0.5}

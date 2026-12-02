@@ -52,7 +52,7 @@ namespace Core.SystemModules
         [Tooltip("使用 Enemy Manager 现有 Boss 预制体；Boss 段不执行普通遭遇片段。")]
         public bool boss;
         [Min(0.01f)] public float bossHealthMultiplier = 1.7f;
-        public bool offerUpgrade = true;
+        [HideInInspector] public bool offerUpgrade = true; // Legacy data; rewards now use parts XP.
         public List<EncounterTimelineClip> clips = new List<EncounterTimelineClip>();
     }
 

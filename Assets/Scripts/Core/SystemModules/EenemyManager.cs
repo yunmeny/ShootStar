@@ -136,14 +136,15 @@ namespace Core.SystemModules
                 if (waveUI) waveUI.SetActive(false);
                 if (GameManager.GameState == GameState.GameOver) yield break;
                 yield return SpawnSection(index, cycle);
+                // Finish earned refits before advancing or ending the run.
+                yield return new WaitUntil(() => GameManager.GameState == GameState.Play && !_upgrades.HasPendingUpgrades);
                 _waveNumber++;
                 if (!Resolve(_waveNumber, out _, out _))
                 {
                     GameManager.Instance.EndRun(true);
                     yield break;
                 }
-                if (GameManager.GameState == GameState.Play && section.offerUpgrade)
-                    yield return _upgrades.ChooseAfterWave(_waveNumber - 1);
+
             }
         }
 

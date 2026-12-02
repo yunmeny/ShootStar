@@ -78,7 +78,7 @@ public sealed class EncounterTrajectoryCanvas : VisualElement
         this.AddManipulator(new CanvasDrag(this));
     }
     public void ResetView() { zoom = 1f; pan = Vector2.zero; UpdateLabels(); MarkDirtyRepaint(); }
-    public void SetTarget(EncounterDefinition wave, EncounterEnemyGroup group)
+    public void SetTarget(EncounterDefinition wave, EncounterEnemyGroup group, bool canEditMovement)
     {
         if (editing && (Wave != wave || Group != group)) EndEdit();
         Wave = wave; Group = group;
@@ -86,9 +86,9 @@ public sealed class EncounterTrajectoryCanvas : VisualElement
         if (Movement)
         {
             if (EditFormation) { kinds.Add(HandleKind.Offset); if (group.count > 1) kinds.Add(HandleKind.Spacing); }
-            else if (Movement is ResidentEncounterMovement)
+            else if (canEditMovement && Movement is ResidentEncounterMovement)
                 kinds.AddRange(new[] { HandleKind.Start, HandleKind.AreaCenter, HandleKind.AreaMin, HandleKind.AreaMax, HandleKind.AreaTopLeft, HandleKind.AreaBottomRight });
-            else if (Movement is LinearEncounterMovement)
+            else if (canEditMovement && Movement is LinearEncounterMovement)
             {
                 kinds.Add(HandleKind.Start); kinds.Add(HandleKind.End);
                 if (Movement is BezierEncounterMovement) { kinds.Add(HandleKind.Control1); kinds.Add(HandleKind.Control2); }
