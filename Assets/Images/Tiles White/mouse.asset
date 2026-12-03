@@ -12,9 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84a92b25f83d49b9bc132d206b370281, type: 3}
   m_Name: mouse
   m_EditorClassIdentifier: 
-  hashCode: 0
-  material: {fileID: 1798344972285625961}
-  materialHashCode: 0
   m_Version: 1.1.0
   m_FaceInfo:
     m_FaceIndex: 0
@@ -38,27 +35,25 @@ MonoBehaviour:
     m_StrikethroughOffset: 0
     m_StrikethroughThickness: 0
     m_TabWidth: 0
-  spriteSheet: {fileID: 2800000, guid: 506e60474eb9ee24286b8c00f6fd6dee, type: 3}
+  m_Material: {fileID: 1798344972285625961}
+  spriteSheet: {fileID: 2800000, guid: 89702d4325a504f61ac1b6914693c7cc, type: 3}
   m_SpriteCharacterTable:
   - m_ElementType: 2
     m_Unicode: 57600
     m_GlyphIndex: 0
     m_Scale: 1
     m_Name: px_mouse_left
-    m_HashCode: 632413138
   - m_ElementType: 2
     m_Unicode: 57601
     m_GlyphIndex: 1
     m_Scale: 1
     m_Name: px_mouse_right
-    m_HashCode: -574657687
   - m_ElementType: 2
     m_Unicode: 57602
     m_GlyphIndex: 2
     m_Scale: 1
     m_Name: px_mouse_middle
-    m_HashCode: 1551467172
-  m_SpriteGlyphTable:
+  m_GlyphTable:
   - m_Index: 0
     m_Metrics:
       m_Width: 15
@@ -71,7 +66,7 @@ MonoBehaviour:
       m_Y: 1
       m_Width: 15
       m_Height: 16
-    m_Scale: 1
+    m_Scale: 1.2
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
     sprite: {fileID: 0}
@@ -87,7 +82,7 @@ MonoBehaviour:
       m_Y: 1
       m_Width: 15
       m_Height: 16
-    m_Scale: 1
+    m_Scale: 1.2
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
     sprite: {fileID: 0}
@@ -103,7 +98,7 @@ MonoBehaviour:
       m_Y: 1
       m_Width: 15
       m_Height: 16
-    m_Scale: 1
+    m_Scale: 1.2
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
     sprite: {fileID: 0}
@@ -133,7 +128,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 506e60474eb9ee24286b8c00f6fd6dee, type: 3}
+        m_Texture: {fileID: 2800000, guid: 89702d4325a504f61ac1b6914693c7cc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -150,3 +145,4 @@ Material:
     - _ClipRect: {r: -32767, g: -32767, b: 32767, a: 32767}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1

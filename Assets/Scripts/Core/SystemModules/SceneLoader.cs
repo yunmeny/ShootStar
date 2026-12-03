@@ -104,56 +104,14 @@ namespace Core.SystemModules
                 foreach (var eventSystem in root.GetComponentsInChildren<UnityEngine.EventSystems.EventSystem>(true))
                     eventSystem.gameObject.SetActive(false);
             inputEventSystem.enabled = true;
-            CreateOptionsBackButton(scene);
-            foreach (var root in scene.GetRootGameObjects())
-            {
-                foreach (var button in root.GetComponentsInChildren<UnityEngine.UI.Button>(true))
-                {
-                    var label = button.GetComponentInChildren<UnityEngine.UI.Text>();
-                    if (label) label.text = "BACK";
-                    button.onClick.RemoveAllListeners();
-                    button.onClick.AddListener(CloseOptions);
-                    Core.UI.ButtonPressedState.ButtonFunctionTable[button] = CloseOptions;
-                    if (Core.UI.UIInput.Instance) Core.UI.UIInput.Instance.SelectUI(button);
-                }
-                foreach (var bar in root.GetComponentsInChildren<UnityEngine.UI.Scrollbar>(true))
-                {
-                    var label = bar.transform.parent.GetComponentInChildren<UnityEngine.UI.Text>();
-                    bool music = label && label.text.Contains("音乐");
-                    bar.SetValueWithoutNotify(music ? AudioManager.Instance.BGMVolume : AudioManager.Instance.SfxVolume);
-                    if (music) bar.onValueChanged.AddListener(AudioManager.Instance.SetBGMVolume);
-                    else bar.onValueChanged.AddListener(AudioManager.Instance.SetSfxVolume);
-                }
-            }
+            Core.UI.SettingsScreen.Create(scene, CloseOptions);
             IsLoading = false;
-        }
-
-        void CreateOptionsBackButton(Scene scene)
-        {
-            // Reuse the existing menu button styling in this placeholder settings scene.
-            if (!optionsBackTemplate)
-                optionsBackTemplate = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject?.GetComponent<UnityEngine.UI.Button>();
-            if (!optionsBackTemplate) return;
-            foreach (var root in scene.GetRootGameObjects())
-            {
-                var canvas = root.GetComponentInChildren<Canvas>();
-                if (!canvas) continue;
-                var button = Instantiate(optionsBackTemplate, canvas.transform);
-                button.name = "OptionsBackButton";
-                var rect = (RectTransform)button.transform;
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
-                rect.sizeDelta = new Vector2(320f, 72f);
-                rect.anchoredPosition = new Vector2(0f, 60f);
-                var layout = button.GetComponent<UnityEngine.UI.LayoutElement>();
-                if (!layout) layout = button.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-                layout.ignoreLayout = true;
-                return;
-            }
         }
 
         public void CloseOptions()
         {
             if (IsLoading) return;
+            Core.SystemModules.GameSettings.Save();
             IsLoading = true;
             StartCoroutine(CloseOptionsCoroutine());
         }
