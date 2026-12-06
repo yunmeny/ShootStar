@@ -23,19 +23,27 @@ public class AudioManager : PersistentSingleton<AudioManager>
     // 所有音频源对象
     private List<AudioSource> trackAudioObj = new List<AudioSource>();
 
+    protected override void Awake()
+    {
+        base.Awake();
+        if (Instance != this) return;
+        SetBGMVolume(GameSettings.Music);
+        SetSfxVolume(GameSettings.Effects);
+    }
+
     public float BGMVolume => bgmPlayer ? bgmPlayer.volume : 1f;
     public float SfxVolume => sfxPlayer ? sfxPlayer.volume : 1f;
 
     public void SetBGMVolume(float volume)
     {
         _bgmVolume = volume;
-        bgmPlayer.volume = _bgmVolume;
+        if (bgmPlayer) bgmPlayer.volume = Mathf.Clamp01(_bgmVolume);
     }
 
     public void SetSfxVolume(float volume)
     {
         _sfxVolume = volume;
-        sfxPlayer.volume = _sfxVolume;
+        if (sfxPlayer) sfxPlayer.volume = Mathf.Clamp01(_sfxVolume);
     }
 
     

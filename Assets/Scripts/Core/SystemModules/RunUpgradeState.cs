@@ -104,6 +104,27 @@ namespace Core.SystemModules
             return pool.GetRange(0, 3).ToArray();
         }
 
+        public RunUpgradeDefinition RollReplacement(Random random, RunUpgradeDefinition[] current)
+        {
+            var pool = new List<RunUpgradeDefinition>();
+            foreach (var definition in Catalog)
+            {
+                if (!CanApply(definition)) continue;
+                bool shown = false;
+                foreach (var choice in current) if (choice.Id == definition.Id) shown = true;
+                if (!shown && !definition.IsService) pool.Add(definition);
+            }
+            if (pool.Count == 0)
+                foreach (var definition in Catalog)
+                {
+                    if (!definition.IsService || !CanApply(definition)) continue;
+                    bool shown = false;
+                    foreach (var choice in current) if (choice.Id == definition.Id) shown = true;
+                    if (!shown) pool.Add(definition);
+                }
+            return pool.Count > 0 ? pool[random.Next(pool.Count)] : null;
+        }
+
         public bool TryApply(RunUpgradeId id)
         {
             foreach (var definition in Catalog)

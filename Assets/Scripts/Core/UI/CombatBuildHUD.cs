@@ -10,30 +10,22 @@ namespace Core.UI
         private TextMeshProUGUI status;
         private RunUpgradeController upgrades;
         private float nextRefresh;
+        private TextMeshProUGUI level, progress, hint;
+        private RectTransform fill;
 
         private void Awake()
         {
             upgrades = GetComponent<RunUpgradeController>();
-            var root = new GameObject("CombatBuildHUD", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
-            root.transform.SetParent(transform, false);
+            var prefab = Resources.Load<GameObject>("UI/RunExperienceHUD");
+            if (!prefab) throw new System.InvalidOperationException("Missing UI/RunExperienceHUD prefab.");
+            var root = Instantiate(prefab, transform, false);
             canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
-            var scaler = root.GetComponent<UnityEngine.UI.CanvasScaler>();
-            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            status = new GameObject("BuildStatus", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-            status.font = RunUpgradeScreen.ChineseFont;
-            var rect = status.rectTransform;
-            rect.SetParent(root.transform, false);
-            rect.anchorMin = new Vector2(0.24f, 0.88f);
-            rect.anchorMax = new Vector2(0.76f, 0.99f);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            status.fontSize = 24;
-            status.color = new Color(0.55f, 0.95f, 1f);
-            status.alignment = TextAlignmentOptions.Top;
-            status.raycastTarget = false;
+            var panel = root.transform.Find("ExperiencePanel");
+            level = panel.Find("Level").GetComponent<TextMeshProUGUI>();
+            progress = panel.Find("Progress").GetComponent<TextMeshProUGUI>();
+            hint = panel.Find("Hint").GetComponent<TextMeshProUGUI>();
+            fill = (RectTransform)panel.Find("Track/Fill");
+            status = root.transform.Find("BuildStatus").GetComponent<TextMeshProUGUI>();
         }
 
         private void Update()
@@ -54,7 +46,12 @@ namespace Core.UI
                 text = "遭遇编排 " + director.ProgressLabel + "  |  SEED " + director.EncounterSeed +
                     "  |  撤离 " + director.EncounterEscaped + "  |  " + director.EncounterStatus + "\n" + director.EncounterHint + "\n" + text;
             }
-            status.text = "Lv." + upgrades.Experience.Level + "  |  零件 " + upgrades.Experience.Parts + "/" + upgrades.Experience.RequiredParts + "  |  击败敌人回收零件，升级获得改装\n" + text;
+            var experience = upgrades.Experience;
+            level.text = "LV. " + experience.Level;
+            progress.text = "经验  " + experience.Parts + " / " + experience.RequiredParts;
+            hint.text = experience.CanLevelUp ? "经验已满 · 即将获得改装" : "回收零件获得经验 · 升级可选一项改装";
+            fill.anchorMax = new Vector2(Mathf.Clamp01((float)experience.Parts / experience.RequiredParts), 1f);
+            status.text = text.Trim(' ', '|', '\n');
         }
     }
 }

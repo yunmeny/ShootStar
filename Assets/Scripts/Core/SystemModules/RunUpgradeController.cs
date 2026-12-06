@@ -14,6 +14,9 @@ namespace Core.SystemModules
         public string CombatMessage { get; private set; }
         private float messageTime;
         public bool IsChoosing { get; private set; }
+        public const int BaseRefreshes = 3;
+        // Run-local budget: initialized once, shared by all level-up refits.
+        public int RefreshesRemaining { get; private set; } = BaseRefreshes;
         public RunUpgradeDefinition[] Choices { get; private set; }
         private readonly System.Random random = new System.Random();
         private Player player;
@@ -74,15 +77,32 @@ namespace Core.SystemModules
             yield return new WaitUntil(() => !IsChoosing);
         }
 
+        public void RefreshChoice(int index)
+        {
+            if (!IsChoosing || !screen || !screen.CanSelect || RefreshesRemaining <= 0 ||
+                index < 0 || index >= Choices.Length ||
+                GameManager.GameState != GameState.UpgradeSelection) return;
+            var replacement = Run.RollReplacement(random, Choices);
+            if (replacement == null) return;
+            Choices[index] = replacement;
+            RefreshesRemaining--;
+            screen.RefreshCard(index, replacement, Run);
+        }
+
         public void Select(int index)
         {
             if (!IsChoosing || !screen || !screen.CanSelect || GameManager.GameState != GameState.UpgradeSelection ||
                 index < 0 || index >= Choices.Length) return;
             var choice = Choices[index];
             if (!Run.TryApply(choice.Id)) return;
-            // Close before restoring inputs: duplicate clicks / submits cannot apply twice.
-            IsChoosing = false;
-            screen.Hide();
+            // PlaySelection locks input synchronously, so repeated submits cannot apply twice.
+            // Keep IsChoosing true until the exit finishes so the wave coroutine stays paused.
+            screen.PlaySelection(index, () => CompleteSelection(choice));
+        }
+
+        private void CompleteSelection(RunUpgradeDefinition choice)
+        {
+            if (!this || !IsChoosing) return;
             player.RefreshRunUpgrades();
             switch (choice.Id)
             {
@@ -97,6 +117,7 @@ namespace Core.SystemModules
             if (UIInput.Instance) UIInput.Instance.DisableUIInput();
             TimeController.Instance.EndUpgradeSelection();
             player.EndUpgradeSelection();
+            IsChoosing = false;
         }
 
         private void OnDestroy()
