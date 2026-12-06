@@ -83,7 +83,7 @@ MonoBehaviour:
       randomize: 0
       windowEnd: 10
       occurrences: 1
-      wave: {fileID: 11400000, guid: 768a3dc0eeab0bb499ab33ec94497fcb, type: 2}
+      wave: {fileID: 11400000, guid: dd7f5b1897eecc4418dc45f7454c2008, type: 2}
       candidates: []
   - label: "\u56FA\u5B9A\u4E0E\u968F\u673A\u7EC4\u5408"
     hint: "\u9996\u4E2A\u7F16\u961F\u56FA\u5B9A\uFF0C\u540E\u7EED\u5728\u7A97\u53E3\u5185\u968F\u673A\u62BD\u53D6\u3002"

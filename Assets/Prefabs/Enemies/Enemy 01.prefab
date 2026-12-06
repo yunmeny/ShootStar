@@ -86,7 +86,7 @@ MonoBehaviour:
     track: 0
     loop: 0
     force: 1
-  maxHp: 2
+  maxHp: 30
   onHeadStateBar: {fileID: 4492709921983637263}
   showHeadStateBar: 1
   deathEnergyBonus: 5

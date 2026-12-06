@@ -33,6 +33,7 @@ namespace Core.UI.Editor
             var builder = new SettingsPrefabBuilder { transform = go.transform };
             builder.Build();
             NormalizeLayout(go);
+            UISelectionBorder.AttachToControls(go);
             var screen = go.AddComponent<SettingsScreen>();
             screen.Configure(builder.pages, builder.tabs, builder.status, builder.resetButton, builder.backButton);
             System.IO.Directory.CreateDirectory("Assets/Resources/UI/Settings");

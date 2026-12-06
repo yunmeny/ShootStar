@@ -44,6 +44,7 @@ public static class RunUpgradePrefabBuilder
             Box("SummaryPanel",back,.065f,.055f,.935f,.165f,new Color(.025f,.065f,.10f,.7f));
             Label("RunSummary",back,.08f,.065f,.92f,.155f,21,"本局改装记录 / 舰船状态",new Color(.72f,.84f,.9f));
             AddRefreshButton(back);
+            Core.UI.UISelectionBorder.AttachToControls(root);
             RunUpgradePrefabExtraction.NestCards(root);
             PrefabUtility.SaveAsPrefabAsset(root,Folder+"/RunUpgradeCanvas.prefab");
             AssetDatabase.SaveAssets();
