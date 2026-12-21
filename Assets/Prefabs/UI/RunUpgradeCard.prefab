@@ -425,6 +425,7 @@ GameObject:
   - component: {fileID: 997451872754719247}
   - component: {fileID: 6646839667446811419}
   - component: {fileID: 4146184883120592819}
+  - component: {fileID: 8100000000000000001}
   m_Layer: 0
   m_Name: RunUpgradeCard
   m_TagString: Untagged
@@ -742,3 +743,18 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 6227321942134529493, guid: 804cb20092ea24efc8224b7b2d4dc717, type: 3}
   m_PrefabInstance: {fileID: 119769890870606541}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8100000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3311931348814508219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4f9acb643a148b7ac00d49da952f7f0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  thickness: 2
+  borderColor: {r: 1, g: 1, b: 1, a: 1}
+  padding: {x: 3, y: 3, z: 3, w: 3}
