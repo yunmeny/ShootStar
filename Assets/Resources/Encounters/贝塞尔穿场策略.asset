@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: "\u8D1D\u585E\u5C14\u7A7F\u573A\u7B56\u7565"
   m_EditorClassIdentifier: Assembly-CSharp::Core.SystemModules.BezierEncounterMovement
   start: {x: 1.2, y: 1.2}
-  end: {x: -0.40000004, y: 0.55}
+  end: {x: -0.45000005, y: 0.66249996}
   control1: {x: 0.59999996, y: 0.15}
-  control2: {x: 0.59999996, y: 0.1}
+  control2: {x: 0.65, y: -0.18750003}

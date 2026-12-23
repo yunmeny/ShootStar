@@ -18,23 +18,23 @@ MonoBehaviour:
     count: 4
     startTime: 0
     spawnInterval: 0.6
-    lifetime: 3
-    offset: {x: 0, y: 0}
+    lifetime: 4
+    offset: {x: 0.15, y: 0.050000012}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 11400000, guid: 9e35af7a500ee0b45be66071ca10937a, type: 2}
     attackOverride: {fileID: 0}
-    speedOverride: {fileID: 0}
+    speedOverride: {fileID: 11400000, guid: 9572e6f4898c44bc4896887496ec0977, type: 2}
     healthMultiplier: 1
     damageMultiplier: 1
     canFire: 1
     firstShotDelay: 1.8
     fireInterval: 5.4
   - enemy: {fileID: 11400000, guid: 8295a429048cfcd4daee91d0ab42dc45, type: 2}
-    count: 4
+    count: 3
     startTime: 0
     spawnInterval: 0.6
-    lifetime: 3
-    offset: {x: 0, y: -0.35}
+    lifetime: 4
+    offset: {x: 0.25, y: -0.25}
     formationSpacing: {x: 0, y: 0}
     movementOverride: {fileID: 11400000, guid: 9e35af7a500ee0b45be66071ca10937a, type: 2}
     attackOverride: {fileID: 0}

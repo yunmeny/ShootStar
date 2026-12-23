@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2a5b0774e413564287a4988152462b0, type: 3}
   m_Name: "\u4E0A\u4E0B\u53CC\u5217_\u72EC\u7ACB_\u79FB\u52A8"
   m_EditorClassIdentifier: 
-  start: {x: 1.1, y: 1.15}
-  end: {x: -0.3, y: -0.05}
+  start: {x: 0.9000001, y: 1.1500001}
+  end: {x: 0.049999997, y: -0.3}

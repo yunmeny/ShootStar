@@ -26,8 +26,9 @@ public class EnemyController : MonoBehaviour
     }
     protected virtual void Awake()
     {
-        paddingX = transform.GetChild(0).GetComponent<Renderer>().bounds.size.x / 2;
-        paddingY = transform.GetChild(0).GetComponent<Renderer>().bounds.size.y / 2; 
+        var modelExtents = transform.GetChild(0).GetComponentInChildren<Renderer>(true).bounds.extents;
+        paddingX = modelExtents.x;
+        paddingY = modelExtents.y;
     }
     
     protected virtual void OnEnable() 
