@@ -98,8 +98,9 @@ public class Player : Character
         dodgeDuration = maxRoll / rollSpeed; //计算闪避持续时间
         _rigidbody.gravityScale = 0f; //设置重力为0 使其凭空悬浮 使玩家可以在场景中任意移动
         
-        paddingX = transform.GetChild(0).GetComponent<Renderer>().bounds.size.x / 2;
-        paddingY = transform.GetChild(0).GetComponent<Renderer>().bounds.size.y / 2;
+        var modelExtents = transform.GetChild(0).GetComponentInChildren<Renderer>(true).bounds.extents;
+        paddingX = modelExtents.x;
+        paddingY = modelExtents.y;
         
         RefreshFireWaits();
         _waitForSecondsGenerateHealth = new WaitForSeconds(generateHealthInterval);
